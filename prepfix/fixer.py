@@ -1,8 +1,11 @@
-"""prepfix: turns a customer PDF into two files CorelDRAW can open.
+"""prepfix: turns a customer PDF into one PDF CorelDRAW opens right, plus an optional .cdr.
 
-    <name>-corel-safe.pdf     PDF 1.3, transparency flattened, all text as curves
-    <name>-editable-text.pdf  PDF 1.4, vectors and text kept (transparency kept)
-    <name>.cdr                optional, CDR version 24 (CorelDRAW 2022/2023) via tracedraw-cli
+    <name>-fixed.pdf      default: PDF 1.3, transparency flattened, all text as curves
+    <name>-editable.pdf   instead, with editable=True: PDF 1.4, text and transparency kept
+    <name>.cdr            optional, CDR version 24 (CorelDRAW 2022/2023) via tracedraw-cli.
+                          Made from the editable PDF when text is kept and the file has no
+                          transparency (its text stays text); otherwise from the flattened one,
+                          because a CDR made from a file with blends loses them (measured, file 14).
 
 Pipeline (PLAN.md section 3): identify -> gate -> diagnose -> repair -> rewrite -> verify.
 """
@@ -12,6 +15,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -19,6 +23,8 @@ from pathlib import Path
 import pikepdf
 import pypdfium2 as pdfium
 from PIL import Image, ImageChops, ImageStat
+
+from .fonts import font_index
 
 MAX_BYTES = 50 * 1024 * 1024
 MAX_PAGES = 20
@@ -46,6 +52,9 @@ def _find_tool(env: str, names: list[str], extra: list[Path] = ()) -> str:
 
 
 _EXE = ".exe" if os.name == "nt" else ""
+# On Windows, keep Ghostscript and TraceDraw from flashing a console window (the desktop app
+# runs without one). Pass as **NO_WINDOW to every subprocess call.
+NO_WINDOW = {"creationflags": 0x08000000} if os.name == "nt" else {}
 # Ghostscript is "gs" on Mac/Linux and "gswin64c" on Windows.
 GS = _find_tool("PREPFIX_GS", ["gs", "gswin64c", "gswin32c"])
 # TraceDraw 0.60.1+ (our upstream fixes #5887 and #5890 are in it). Newest local build first.
@@ -106,25 +115,10 @@ def font_core(name: str) -> str:
 
 
 def installed_fonts() -> set[str]:
-    """Normalised PostScript and family names of fonts Ghostscript can use:
-    the Mac's installed fonts (fontconfig) plus the project fonts/ folder."""
-    names: set[str] = set()
-    cmds = [["fc-list", "--format", "%{postscriptname}|%{family}\n"]]
-    if FONTS_DIR.exists():
-        files = [str(p) for p in FONTS_DIR.iterdir()
-                 if p.suffix.lower() in (".ttf", ".otf", ".ttc", ".pfb", ".pfa")]
-        if files:
-            cmds.append(["fc-scan", "--format", "%{postscriptname}|%{family}\n", *files])
-    for cmd in cmds:
-        try:
-            out = subprocess.run(cmd, capture_output=True, text=True, timeout=30).stdout
-        except (OSError, subprocess.TimeoutExpired):
-            continue
-        for line in out.splitlines():
-            for part in re.split(r"[|,]", line):
-                if part.strip():
-                    names.add(_norm(part))
-    return names
+    """Normalised PostScript, full and family names of the fonts installed on this computer
+    plus the fonts/ folder. Read from the font files themselves (no fontconfig), so the
+    packaged desktop app works the same on any Mac or PC."""
+    return set(font_index([FONTS_DIR]))
 
 
 def font_search_word(name: str) -> str:
@@ -341,7 +335,7 @@ def gs_rewrite(src: Path, dst: Path, *, safe: bool, dpi: int, cmyk: bool,
         cmd += ["-c", f"<< /NeverEmbed [{names}] >> setdistillerparams", "-f"]
     cmd += [str(src)]
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=GS_TIMEOUT)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=GS_TIMEOUT, **NO_WINDOW)
     except subprocess.TimeoutExpired:
         raise FixError("error", f"Ghostscript took longer than {GS_TIMEOUT} s and was stopped.")
     log = (p.stdout + p.stderr).strip()
@@ -562,16 +556,21 @@ def close_filled_paths(path: Path) -> int:
 
 # ---------------------------------------------------------------- 6. verify
 
+# PDFium is not thread-safe, and the web server fixes and renders on several threads.
+PDFIUM_LOCK = threading.Lock()
+
+
 def render_pages(path: Path, width: int = PREVIEW_WIDTH) -> list[Image.Image]:
-    doc = pdfium.PdfDocument(str(path))
-    out = []
-    try:
-        for i in range(len(doc)):
-            page = doc[i]
-            scale = width / max(page.get_width(), 1)
-            out.append(page.render(scale=scale).to_pil().convert("RGB"))
-    finally:
-        doc.close()
+    with PDFIUM_LOCK:
+        doc = pdfium.PdfDocument(str(path))
+        out = []
+        try:
+            for i in range(len(doc)):
+                page = doc[i]
+                scale = width / max(page.get_width(), 1)
+                out.append(page.render(scale=scale).to_pil().convert("RGB"))
+        finally:
+            doc.close()
     return out
 
 
@@ -597,13 +596,13 @@ def safe_stem(filename: str) -> str:
 
 
 def fix(data: bytes, filename: str, workdir: Path, *, password: str = "",
-        cmyk: bool = False, make_cdr: bool = False) -> Result:
+        cmyk: bool = False, make_cdr: bool = False, editable: bool = False) -> Result:
     t0 = time.time()
     r = Result()
     workdir.mkdir(parents=True, exist_ok=True)
     stem = safe_stem(filename)
     try:
-        _fix(data, stem, workdir, r, password, cmyk, make_cdr)
+        _fix(data, stem, workdir, r, password, cmyk, make_cdr, editable)
     except FixError as e:
         r.status = e.status
         r.say("error", e.text)
@@ -619,7 +618,7 @@ def _add_file(r: Result, label: str, path: Path):
     r.files.append({"label": label, "name": path.name, "size": path.stat().st_size})
 
 
-def _fix(data, stem, wd: Path, r: Result, password, cmyk, make_cdr):
+def _fix(data, stem, wd: Path, r: Result, password, cmyk, make_cdr, editable):
     # 1. identify
     if len(data) > MAX_BYTES:
         raise FixError("error", f"File is {len(data) // 1048576} MB; the limit is 50 MB.")
@@ -631,7 +630,7 @@ def _fix(data, stem, wd: Path, r: Result, password, cmyk, make_cdr):
         cmd = [GS, "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=pdfwrite",
                "-dCompatibilityLevel=1.4", f"-sOutputFile={conv}"]
         cmd += (["-dEPSCrop"] if r.kind == "eps" else []) + [str(src)]
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=GS_TIMEOUT)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=GS_TIMEOUT, **NO_WINDOW)
         if p.returncode != 0 or not conv.exists():
             raise FixError("error", f"Could not read this {r.kind.upper()} file.")
         r.say("info", f"This is an {r.kind.upper()} file; it was converted to PDF first.")
@@ -678,11 +677,18 @@ def _fix(data, stem, wd: Path, r: Result, password, cmyk, make_cdr):
         info = scan(pdf)
         if info["transparency"]:
             pages = ", ".join(map(str, info["transparent_pages"]))
-            r.say("warn", f"Transparency found ({', '.join(sorted(info['transparency']))}) "
-                  f"on page {pages}. In the corel-safe file "
-                  f"{'that page is' if len(info['transparent_pages']) == 1 else 'those pages are'} "
-                  "flattened into one picture (looks right, not editable). "
-                  "Use the editable-text file to edit.")
+            kinds = ", ".join(sorted(info["transparency"]))
+            one = len(info["transparent_pages"]) == 1
+            if editable:
+                r.say("warn", f"Transparency found ({kinds}) on page {pages}. The editable PDF "
+                      "keeps it, and CorelDRAW may show it wrong (for example black boxes). "
+                      "If it does, turn off “Keep text editable”."
+                      + (" The .cdr is made from the flattened version, so it looks right but "
+                         "its text is curves." if make_cdr else ""))
+            else:
+                r.say("warn", f"Transparency found ({kinds}) on page {pages}. In the PDF "
+                      f"{'that page is' if one else 'those pages are'} flattened into one "
+                      "picture (looks right, not editable).")
         missing = sorted({font_core(n) for n, emb in info["fonts"].items()
                           if not emb and font_core(n) not in STANDARD_14})
         have = installed_fonts() if missing else set()
@@ -698,8 +704,9 @@ def _fix(data, stem, wd: Path, r: Result, password, cmyk, make_cdr):
                   + ("The Gujarati text will show as wrong letters. " if gujarati
                      else "A look-alike font is used; check the text. ")
                   + f"Download it, put the .ttf in the fonts folder ({FONTS_DIR}) "
-                    "(or install it on this computer), then press Fix again. "
-                    "Designers: install it on your PC too before opening the editable-text file.",
+                    "(or install it on this computer), then press Fix again."
+                  + (" Designers: install it on your PC too before opening the editable PDF."
+                     if editable else ""),
                   font_links(n))
         if still_missing:
             r.say("info", "Have a font the site doesn't list? Share it with the community.",
@@ -723,85 +730,100 @@ def _fix(data, stem, wd: Path, r: Result, password, cmyk, make_cdr):
     if scaled:
         biggest = min(biggest, MAX_SIDE_PT)
     dpi = 150 if biggest > BIG_PAGE_PT else 300
-    safe = wd / f"{stem}-corel-safe.pdf"
-    editable = wd / f"{stem}-editable-text.pdf"
-    gs_rewrite(clean, safe, safe=True, dpi=dpi, cmyk=cmyk)
-    gs_rewrite(clean, editable, safe=False, dpi=dpi, cmyk=cmyk, never_embed=still_missing)
-    closed = close_filled_paths(safe)
-    close_filled_paths(editable)
+    # One PDF is handed over. The flattened ("safe") version is also made, unseen, when the
+    # .cdr has to come from it (text kept editable, but the file has transparency).
+    cdr_from_editable = editable and not info["transparency"]
+    safe = wd / (f"{stem}-fixed.pdf" if not editable else "cdr-source.pdf")
+    edit = wd / f"{stem}-editable.pdf"
+    made = {}
+    if not editable or (make_cdr and not cdr_from_editable):
+        gs_rewrite(clean, safe, safe=True, dpi=dpi, cmyk=cmyk)
+        made["safe"] = safe
+    if editable:
+        gs_rewrite(clean, edit, safe=False, dpi=dpi, cmyk=cmyk, never_embed=still_missing)
+        made["editable"] = edit
+    closed = sum(close_filled_paths(p) for p in made.values())
     if closed:
         r.say("ok", f"Closed {closed} open shape outline(s) so CorelDRAW fills them "
               "(letters turned to curves would otherwise come out empty).")
 
     # 6. verify
-    _verify(clean, safe, editable, wd, r, dpi, still_missing)
-    _add_file(r, "Corel-safe PDF", safe)
-    _add_file(r, "Editable-text PDF", editable)
-    size_in, size_out = len(data), safe.stat().st_size
+    result = "editable" if editable else "safe"
+    _verify(clean, made, result, wd, r, still_missing)
+    out = made[result]
+    _add_file(r, "PDF, editable text" if editable else "PDF for CorelDRAW", out)
+    size_in, size_out = len(data), out.stat().st_size
     if size_in > 2 * 1048576 and size_out < size_in / 2:
         r.say("ok", f"File size reduced from {_mb(size_in)} to {_mb(size_out)}.")
     if cmyk:
         r.say("info", "Colours were converted to CMYK.")
 
     if make_cdr:
-        _make_cdr(safe, wd / f"{stem}.cdr", r)
+        src = edit if cdr_from_editable else safe
+        _make_cdr(src, wd / f"{stem}.cdr", r, text_kept=cdr_from_editable)
+    if "safe" in made and editable:
+        safe.unlink(missing_ok=True)          # only the .cdr needed it
 
     if not any(m["level"] in ("warn", "error") for m in r.messages):
-        r.say("ok", "No problems found. Both files are ready for CorelDRAW.")
+        r.say("ok", "No problems found. Ready for CorelDRAW.")
 
 
-def _verify(clean: Path, safe: Path, editable: Path, wd: Path, r: Result, dpi: int,
+def _verify(clean: Path, made: dict, result: str, wd: Path, r: Result,
             never_embed: list[str] = ()):
+    """Every PDF made (the one handed over, and the .cdr's source) must look like the
+    original, page by page. Previews are kept for the one handed over."""
     prev = wd / "previews"
     prev.mkdir(exist_ok=True)
     orig = render_pages(clean)
-    outs = {"safe": render_pages(safe), "editable": render_pages(editable)}
+    outs = {key: render_pages(path) for key, path in made.items()}
+    names = {"safe": "flattened PDF", "editable": "editable PDF"}
     for key, imgs in outs.items():
         if len(imgs) != len(orig):
-            raise FixError("error", f"The {key} file has {len(imgs)} pages instead of "
+            raise FixError("error", f"The {names[key]} has {len(imgs)} pages instead of "
                            f"{len(orig)}. It was not handed over.")
-    with pikepdf.open(safe) as p:
-        if p.pdf_version != "1.3":
-            r.say("warn", f"Corel-safe file is PDF {p.pdf_version}, expected 1.3.")
-        left = scan(p)
-        if left["transparency"]:
-            r.say("warn", "Some transparency is still in the corel-safe file.")
-        if left["fonts"]:
-            r.say("warn", "Some text in the corel-safe file is still a font, not curves.")
-    with pikepdf.open(editable) as p:
-        packed = {font_core(n) for n, emb in scan(p)["fonts"].items() if emb}
-        wrong = [n for n in never_embed if n in packed]
-        if wrong:
-            r.say("warn", f"Look-alike font packed into the editable-text file: {', '.join(wrong)}.")
+    if "safe" in made:
+        with pikepdf.open(made["safe"]) as p:
+            if p.pdf_version != "1.3":
+                r.say("warn", f"The flattened PDF is PDF {p.pdf_version}, expected 1.3.")
+            left = scan(p)
+            if left["transparency"]:
+                r.say("warn", "Some transparency is still in the flattened PDF.")
+            if left["fonts"]:
+                r.say("warn", "Some text in the flattened PDF is still a font, not curves.")
+    if "editable" in made:
+        with pikepdf.open(made["editable"]) as p:
+            packed = {font_core(n) for n, emb in scan(p)["fonts"].items() if emb}
+            wrong = [n for n in never_embed if n in packed]
+            if wrong:
+                r.say("warn", f"Look-alike font packed into the editable PDF: {', '.join(wrong)}.")
     bad = []
     for i, o in enumerate(orig):
-        row = {"page": i + 1}
+        row = {"page": i + 1, "original": f"previews/p{i + 1}-original.png",
+               "result": f"previews/p{i + 1}-result.png"}
         o.save(prev / f"p{i + 1}-original.png")
-        row["original"] = f"previews/p{i + 1}-original.png"
         for key, imgs in outs.items():
             img = imgs[i]
-            img.save(prev / f"p{i + 1}-{key}.png")
-            row[key] = f"previews/p{i + 1}-{key}.png"
+            if key == result:
+                img.save(prev / f"p{i + 1}-result.png")
             d = page_diff(o, img)
             if (is_blank(img) and not is_blank(o)) or d > DIFF_LIMIT:
                 bad.append((i + 1, key, d))
         r.previews.append(row)
     for pno, key, d in bad:
-        name = "corel-safe" if key == "safe" else "editable-text"
-        r.say("warn", f"Page {pno} of the {name} file looks different from the original "
-              f"(difference {d:.0f}). Compare the previews before using it.")
+        r.say("warn", f"Page {pno} of the {names[key]} looks different from the original "
+              f"(difference {d:.0f}). Compare the preview before using it.")
     if not bad:
-        r.say("ok", f"Checked: all {len(orig)} page(s) of both files match the original.")
+        r.say("ok", f"Checked: all {len(orig)} page(s) match the original.")
 
 
-def _make_cdr(safe: Path, cdr: Path, r: Result):
+def _make_cdr(safe: Path, cdr: Path, r: Result, text_kept: bool = False):
     if not Path(TRACEDRAW).exists():
         r.say("warn", "CDR not made: tracedraw-cli was not found.")
         return
     env = dict(os.environ, TRACEDRAW_CDR_VERSION=CDR_VERSION)
     try:
         p = subprocess.run([TRACEDRAW, "convert", str(safe), str(cdr)], env=env,
-                           capture_output=True, text=True, timeout=GS_TIMEOUT)
+                           capture_output=True, text=True, timeout=GS_TIMEOUT, **NO_WINDOW)
     except subprocess.TimeoutExpired:
         r.say("warn", "CDR not made: TraceDraw took too long.")
         return
@@ -809,7 +831,7 @@ def _make_cdr(safe: Path, cdr: Path, r: Result):
         r.say("warn", "CDR not made: " + (p.stderr.strip().splitlines() or ["TraceDraw failed"])[-1])
         return
     chk = subprocess.run([TRACEDRAW, "check", str(cdr)], capture_output=True, text=True,
-                         timeout=120)
+                         timeout=120, **NO_WINDOW)
     # "subpath ends back at its start without closing" is cosmetic (Ghostscript's text
     # outlines end on their start point); any other finding is worth showing.
     lines = [ln.split(": ", 1)[-1] for ln in (chk.stdout + chk.stderr).splitlines()
@@ -824,8 +846,8 @@ def _make_cdr(safe: Path, cdr: Path, r: Result):
     if serious:
         r.say("warn", f"TraceDraw found {len(serious)} issue(s) in the CDR, e.g. {serious[0][:150]}")
     _add_file(r, f"CorelDRAW file (CDR v{CDR_VERSION})", cdr)
-    r.say("info", f"CDR saved as version {CDR_VERSION} (CorelDRAW 2022/2023), "
-          "made from the corel-safe file.")
+    r.say("info", f"CDR saved as version {CDR_VERSION} (CorelDRAW 2022/2023)"
+          + (", with its text kept editable." if text_kept else ", with text as curves."))
 
 
 def _image_copy(data: bytes, stem: str, wd: Path, r: Result):

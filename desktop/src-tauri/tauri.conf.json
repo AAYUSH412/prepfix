@@ -1,0 +1,40 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "prepfix",
+  "version": "0.1.0",
+  "identifier": "io.github.aayush412.prepfix",
+  "build": {
+    "frontendDist": "../loading"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg"],
+    "category": "Utility",
+    "shortDescription": "Fix customer PDFs so CorelDRAW opens them right",
+    "longDescription": "Fix customer PDFs so CorelDRAW opens them right: transparency, text to curves, missing fonts, CDR output. Runs on this computer only.",
+    "copyright": "AGPL-3.0-or-later. Includes Ghostscript (AGPL-3.0) and TraceDraw (MIT/Apache-2.0).",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../build/payload/": "payload/",
+      "../../LICENSE": "LICENSE",
+      "../../THIRD_PARTY.md": "THIRD_PARTY.md"
+    },
+    "macOS": {
+      "minimumSystemVersion": "12.0",
+      "signingIdentity": "-"
+    }
+  }
+}

@@ -55,9 +55,9 @@
   }
 
   * { box-sizing: border-box; }
-  html, body { height: 100%; }
+  html { height: 100%; }
   body {
-    margin: 0; background: var(--bg); color: var(--text);
+    margin: 0; min-height: 100%; display: flex; flex-direction: column; background: var(--bg); color: var(--text);
     font: 15px/1.5 "GSF", system-ui, -apple-system, "Segoe UI", "Noto Sans Gujarati", "Gujarati Sangam MN", "Nirmala UI", sans-serif;
     -webkit-font-smoothing: antialiased;
   }
@@ -95,7 +95,7 @@
   .pop code { font-size: 12px; color: var(--muted); word-break: break-all; }
 
   /* ---------- layout */
-  .app { display: grid; grid-template-columns: 340px minmax(0, 1fr); min-height: calc(100% - 57px); }
+  .app { display: grid; grid-template-columns: 340px minmax(0, 1fr); flex: 1 0 auto; }
   .side { border-right: 1px solid var(--line); background: var(--panel); padding: 18px; display: flex; flex-direction: column; gap: 16px; }
   .main { padding: 24px 28px 60px; min-width: 0; }
 
@@ -124,6 +124,12 @@
   .list-head button { border: 0; background: none; color: var(--faint); cursor: pointer; font-size: 12px; text-transform: none; letter-spacing: 0; }
   .list-head button:hover { color: var(--text); }
   #list { display: grid; gap: 6px; }
+  .row { position: relative; }
+  .row .x { position: absolute; right: 6px; top: 6px; width: 24px; height: 24px; border-radius: 7px; border: 0; background: none;
+    color: var(--faint); cursor: pointer; display: none; place-items: center; }
+  .row:hover .x, .row .x:focus-visible { display: grid; }
+  .row:hover .item .chip { visibility: hidden; }
+  .row .x:hover { background: var(--line); color: var(--text); }
   .item { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; text-align: left; width: 100%;
     border: 1px solid transparent; background: none; border-radius: 10px; padding: 9px 10px; cursor: pointer; }
   .item:hover { background: var(--raised); border-color: var(--line); }
@@ -156,6 +162,24 @@
   .d-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
   .d-head h2 { font-size: 20px; font-weight: 650; margin: 0; word-break: break-word; letter-spacing: -0.01em; }
   .d-head .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .d-side { display: flex; align-items: center; gap: 8px; }
+  .icon-btn { width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--line); background: var(--raised); color: var(--muted);
+    cursor: pointer; display: grid; place-items: center; }
+  .icon-btn:hover { border-color: var(--line-strong); color: var(--text); }
+  .files-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .btn.ghost { border-color: var(--line); font-size: 13px; padding: 6px 11px; font-weight: 540; }
+  .btn.corel { border-color: var(--accent); color: var(--accent); }
+  .btn.corel:hover { background: var(--accent-soft); }
+  .btn:disabled { opacity: .55; cursor: progress; }
+  details.done { border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
+  details.done summary { list-style: none; cursor: pointer; padding: 11px 14px; display: flex; align-items: center; gap: 10px;
+    font-size: 13.5px; color: var(--muted); border-radius: 12px; }
+  details.done summary::-webkit-details-marker { display: none; }
+  details.done summary:hover { color: var(--text); }
+  details.done summary .chev { transition: transform .15s; color: var(--faint); }
+  details.done[open] summary .chev { transform: rotate(90deg); }
+  details.done summary b { color: var(--text); font-weight: 600; }
+  details.done ul { padding: 0 10px 10px; }
   .bar { height: 3px; border-radius: 3px; background: var(--accent-soft); overflow: hidden; margin-top: 18px; }
   .bar i { display: block; height: 100%; width: 35%; background: var(--accent); border-radius: 3px; animation: slide 1.2s ease-in-out infinite; }
   @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
@@ -205,10 +229,21 @@
   .cmp .tagl, .cmp .tagr { position: absolute; top: 8px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: rgba(14,23,38,.72); color: #fff; pointer-events: none; }
   .cmp .tagl { left: 8px; } .cmp .tagr { right: 8px; }
   .cmp input[type=range] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; margin: 0; }
-  .sbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; }
+  .sbs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; }
   .sbs figure { margin: 0; }
   .sbs figcaption { font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
   .sbs img { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #fff; display: block; }
+
+  /* ---------- desktop app: where results are saved */
+  .save-to { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--raised); padding: 10px 12px; }
+  .save-to .lbl { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; }
+  .save-to b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .saved { margin-top: 12px; font-size: 13.5px; color: var(--ok); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .saved.err { color: var(--err); }
+  .save-to .saved { grid-column: 1 / -1; margin: 6px 0 0; font-size: 12.5px; }
+  .saved button { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 600; cursor: pointer; font-size: 13.5px; }
+  .saved button:hover { text-decoration: underline; }
 
   footer { color: var(--faint); font-size: 12.5px; margin-top: auto; }
   footer a { color: inherit; }
@@ -260,9 +295,18 @@
 
     <div class="opts">
       <label class="switch"><span><span data-t="opt-cdr">Also make a .cdr file</span><small data-t="opt-cdr-sub">CorelDRAW 2022/2023 (version 24)</small></span>
-        <input type="checkbox" id="opt-cdr"><span class="knob"></span></label>
+        <input type="checkbox" id="opt-cdr" checked><span class="knob"></span></label>
       <label class="switch"><span><span data-t="opt-cmyk">Convert colours to CMYK</span><small data-t="opt-cmyk-sub">For offset printing</small></span>
         <input type="checkbox" id="opt-cmyk"><span class="knob"></span></label>
+      <label class="switch"><span><span data-t="opt-edit">Keep text editable</span><small data-t="opt-edit-sub">Only to change the wording · needs the fonts</small></span>
+        <input type="checkbox" id="opt-edit"><span class="knob"></span></label>
+    </div>
+
+    <div class="save-to" id="save-to" hidden>
+      <span class="lbl" data-t="save-to">Save results to</span>
+      <b id="save-name" title=""></b>
+      <button class="tool" type="button" id="save-change" data-t="change">Change…</button>
+      <p class="saved err" id="save-err" role="alert" hidden></p>
     </div>
 
     <div>
@@ -284,6 +328,37 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 
+/* ---------------- desktop app (Tauri). The app opens this page with ?t=<token>. */
+const DESK = new URLSearchParams(location.search).get("t") || "";
+const isMac = /Mac/.test(navigator.platform);
+const native = (cmd, args) => {
+  const c = window.__TAURI__ && window.__TAURI__.core;
+  return c ? c.invoke(cmd, args) : Promise.reject(new Error("not in the desktop app"));
+};
+async function post(url, body) {
+  const res = await fetch(url, { method: "POST", headers: { "X-Token": DESK, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+// Self-check the desktop app runs when started with PREPFIX_DIAG=1: the result shows up in
+// ~/.prepfix/desktop.log as a request line, so it can be read without opening the window.
+if (DESK && new URLSearchParams(location.search).get("diag")) {
+  (async () => {
+    const have = !!(window.__TAURI__ && window.__TAURI__.core);
+    let r;
+    try { await native("open_url", { url: "ftp://diag" }); r = "unexpected-ok"; } catch (e) { r = "err:" + (e && e.message || e); }
+    fetch(`/diag?tauri=${have}&invoke=${encodeURIComponent(r)}&href=${encodeURIComponent(location.href.replace(DESK, "TOKEN"))}`).catch(() => {});
+  })();
+}
+if (DESK) {
+  // Links to font sites etc. open in the normal browser, not inside the app window.
+  document.addEventListener("click", e => {
+    const a = e.target.closest("a[href^='http']");
+    if (a && new URL(a.href).origin !== location.origin) { e.preventDefault(); native("open_url", { url: a.href }).catch(() => {}); }
+  });
+}
+
 /* ---------------- language */
 const T = {
   en: {
@@ -291,40 +366,58 @@ const T = {
     "drop": "Drop files here", "drop-sub": "or click to choose · PDF, AI, EPS · up to 50 MB, 20 pages",
     "opt-cdr": "Also make a .cdr file", "opt-cdr-sub": "CorelDRAW 2022/2023 (version 24)",
     "opt-cmyk": "Convert colours to CMYK", "opt-cmyk-sub": "For offset printing",
+    "opt-edit": "Keep text editable", "opt-edit-sub": "Only to change the wording · needs the fonts",
     "files": "Files", "clear": "Clear list", "no-files": "No files yet.",
     "privacy": "Runs on this computer only. Nothing is uploaded. Results are deleted after 24 hours.",
-    "w-title": "Drop a customer file to start", "w-sub": "Every file gives you two PDFs. Each one is checked page by page against the original.",
-    "w-safe": "Always opens in CorelDRAW. Text becomes curves, and a page with transparency becomes one picture.",
-    "w-edit": "Text and shapes stay editable. Use it when you need to change the wording.",
-    "w-hint": "Missing fonts are named in the notes with a link to find them.",
-    "tag-safe": "Use first", "tag-edit": "To edit text",
+    "w-title": "Drop a customer file to start", "w-sub": "You get one PDF and one CorelDRAW file. Every page is checked against the original.",
+    "w-safe": "Always opens right in CorelDRAW. Text becomes curves, and a page with transparency becomes one picture.",
+    "w-cdr": "Opens straight in CorelDRAW 2022/2023. Switch it off in the sidebar if you only need the PDF.",
+    "w-hint": "Need to change the wording? Turn on “Keep text editable” first. Missing fonts are named in the notes with a link to find them.",
+    "tag-safe": "PDF", "tag-cdr": "CorelDRAW file",
     "fixing": "Fixing…", "fixing-note": "Checking, repairing and comparing every page.", "fixed": "Fixed", "check": "Fixed · check notes",
     "pw-needed": "Password needed", "not-fixed": "Not fixed", "again": "Fix again", "open-pw": "Open with password", "pw-ph": "PDF password",
     "attention": "Needs your attention", "done": "What was done", "preview": "Preview", "compare": "Compare", "side": "Side by side",
-    "original": "Original", "safe": "Corel-safe", "editable": "Editable-text", "page": "Page", "pages": "pages",
+    "original": "Original", "result": "Fixed", "page": "Page", "pages": "pages",
     "no-reach": "Could not reach the fixer. Is it still running?",
     "s-ready": "Ready", "s-gs": "Ghostscript", "s-td": "TraceDraw (for .cdr)", "s-fonts": "Fonts folder", "s-missing": "Not found",
     "s-fonts-help": "Put a missing font (.ttf/.otf) here, then press Fix again.",
+    "save-to": "Save results to", "change": "Change…", "save-all": "Save all", "save-one": "Save",
+    "saved": "Saved to", "show-finder": "Show in Finder", "show-folder": "Show in folder",
+    "save-failed": "Could not save", "pick-title": "Where should prepfix save the results?",
+    "open-corel": "Open in CorelDRAW", "close": "Close this file",
+    "done-sum": "What was done", "steps": "steps", "saved-n": "Saved {n} file(s) to",
+    "with-cdr": ".cdr", "with-cmyk": "CMYK", "with-edit": "editable text",
+    "privacy-desk": "Runs on this computer only. Nothing is uploaded. Working copies are deleted when you quit; saved files stay.",
+    "unsaved": "{n} fixed file(s) are not saved yet. If you quit now, they are deleted.", "quit": "Quit anyway", "cancel": "Cancel",
   },
   gu: {
     "title": "PDF સુધારક", "tagline": "ગ્રાહકની PDF જે CorelDRAW માં બરાબર ખૂલે", "setup": "સેટઅપ",
     "drop": "ફાઇલો અહીં મૂકો", "drop-sub": "અથવા પસંદ કરવા ક્લિક કરો · PDF, AI, EPS · 50 MB, 20 પાના સુધી",
     "opt-cdr": ".cdr ફાઇલ પણ બનાવો", "opt-cdr-sub": "CorelDRAW 2022/2023 (વર્ઝન 24)",
     "opt-cmyk": "રંગોને CMYK માં બદલો", "opt-cmyk-sub": "ઓફસેટ છાપકામ માટે",
+    "opt-edit": "લખાણ બદલી શકાય તેવું રાખો", "opt-edit-sub": "ફક્ત શબ્દો બદલવા · ફોન્ટ જોઈએ",
     "files": "ફાઇલો", "clear": "યાદી સાફ કરો", "no-files": "હજુ કોઈ ફાઇલ નથી.",
     "privacy": "ફક્ત આ કમ્પ્યુટર પર ચાલે છે. કશું અપલોડ થતું નથી. પરિણામો 24 કલાક પછી કાઢી નખાય છે.",
-    "w-title": "શરૂ કરવા ગ્રાહકની ફાઇલ મૂકો", "w-sub": "દરેક ફાઇલમાંથી બે PDF મળે છે. દરેક પાનું મૂળ સાથે સરખાવીને તપાસાય છે.",
-    "w-safe": "CorelDRAW માં હંમેશા ખૂલે છે. લખાણ કર્વ બની જાય છે, અને પારદર્શકતાવાળું પાનું એક ચિત્ર બને છે.",
-    "w-edit": "લખાણ અને આકારો બદલી શકાય તેવા રહે છે. શબ્દો બદલવા હોય ત્યારે વાપરો.",
-    "w-hint": "ખૂટતા ફોન્ટનું નામ નોંધમાં, શોધવાની લિંક સાથે બતાવાય છે.",
-    "tag-safe": "પહેલા આ વાપરો", "tag-edit": "લખાણ બદલવા",
+    "w-title": "શરૂ કરવા ગ્રાહકની ફાઇલ મૂકો", "w-sub": "એક PDF અને એક CorelDRAW ફાઇલ મળે છે. દરેક પાનું મૂળ સાથે સરખાવીને તપાસાય છે.",
+    "w-safe": "CorelDRAW માં હંમેશા બરાબર ખૂલે છે. લખાણ કર્વ બની જાય છે, અને પારદર્શકતાવાળું પાનું એક ચિત્ર બને છે.",
+    "w-cdr": "CorelDRAW 2022/2023 માં સીધી ખૂલે છે. ફક્ત PDF જોઈતી હોય તો ડાબી બાજુથી બંધ કરો.",
+    "w-hint": "શબ્દો બદલવા છે? પહેલા “લખાણ બદલી શકાય તેવું રાખો” ચાલુ કરો. ખૂટતા ફોન્ટનું નામ નોંધમાં, શોધવાની લિંક સાથે બતાવાય છે.",
+    "tag-safe": "PDF", "tag-cdr": "CorelDRAW ફાઇલ",
     "fixing": "સુધારી રહ્યા છીએ…", "fixing-note": "દરેક પાનું તપાસી, સુધારી અને સરખાવી રહ્યા છીએ.", "fixed": "સુધારાઈ ગઈ", "check": "સુધારાઈ · નોંધ જુઓ",
     "pw-needed": "પાસવર્ડ જોઈએ", "not-fixed": "સુધારી શકાઈ નથી", "again": "ફરી સુધારો", "open-pw": "પાસવર્ડથી ખોલો", "pw-ph": "PDF પાસવર્ડ",
     "attention": "ધ્યાન આપો", "done": "શું કર્યું", "preview": "પૂર્વદર્શન", "compare": "સરખામણી", "side": "બાજુ-બાજુમાં",
-    "original": "મૂળ", "safe": "Corel-safe", "editable": "Editable-text", "page": "પાનું", "pages": "પાના",
+    "original": "મૂળ", "result": "સુધારેલી", "page": "પાનું", "pages": "પાના",
     "no-reach": "સુધારક સુધી પહોંચી શકાયું નથી. શું તે હજુ ચાલુ છે?",
     "s-ready": "તૈયાર", "s-gs": "Ghostscript", "s-td": "TraceDraw (.cdr માટે)", "s-fonts": "ફોન્ટ ફોલ્ડર", "s-missing": "મળ્યું નથી",
     "s-fonts-help": "ખૂટતો ફોન્ટ (.ttf/.otf) અહીં મૂકો, પછી ‘ફરી સુધારો’ દબાવો.",
+    "save-to": "પરિણામો અહીં સાચવો", "change": "બદલો…", "save-all": "બધું સાચવો", "save-one": "સાચવો",
+    "saved": "સાચવ્યું:", "show-finder": "Finder માં બતાવો", "show-folder": "ફોલ્ડરમાં બતાવો",
+    "save-failed": "સાચવી શકાયું નથી", "pick-title": "prepfix પરિણામો ક્યાં સાચવે?",
+    "open-corel": "CorelDRAW માં ખોલો", "close": "આ ફાઇલ બંધ કરો",
+    "done-sum": "શું કર્યું", "steps": "પગલાં", "saved-n": "{n} ફાઇલ સાચવી:",
+    "with-cdr": ".cdr", "with-cmyk": "CMYK", "with-edit": "બદલી શકાય તેવું લખાણ",
+    "privacy-desk": "ફક્ત આ કમ્પ્યુટર પર ચાલે છે. કશું અપલોડ થતું નથી. બંધ કરો ત્યારે કામની નકલો કાઢી નખાય છે; સાચવેલી ફાઇલો રહે છે.",
+    "unsaved": "{n} સુધારેલી ફાઇલ હજુ સાચવી નથી. હમણાં બંધ કરશો તો તે કાઢી નખાશે.", "quit": "તો પણ બંધ કરો", "cancel": "રદ કરો",
   },
 };
 let lang = store.get("lang") === "gu" ? "gu" : "en";
@@ -352,7 +445,31 @@ async function loadSetup() {
   try { setup = await (await fetch("/api/setup")).json(); } catch { setup = null; }
   renderSetup();
 }
+function renderSaveTo() {
+  const box = $("#save-to"), d = setup && setup.desktop;
+  box.hidden = !d;
+  if (!d) return;
+  $("#save-name").textContent = d.save_name;
+  $("#save-name").title = d.save_dir;
+}
+async function chooseFolder() {
+  try {
+    const dir = await native("pick_folder", { title: t("pick-title"), start: setup?.desktop?.save_dir || null });
+    $("#save-err").hidden = true;
+    if (!dir) return false;
+    const d = await post("/api/save-dir", { dir });
+    setup.desktop = { ...setup.desktop, ...d, is_default: false };
+    renderSaveTo();
+    return true;
+  } catch (e) {
+    const el = $("#save-err");
+    el.textContent = `${t("save-failed")}: ${e && e.message || e}`; el.hidden = false;
+    return false;
+  }
+}
+$("#save-change").addEventListener("click", chooseFolder);
 function renderSetup() {
+  renderSaveTo();
   const dot = $("#setup-dot"), pop = $("#setup-pop");
   if (!setup) { dot.className = "dot err"; pop.innerHTML = `<h3>${esc(t("setup"))}</h3><p>${esc(t("no-reach"))}</p>`; return; }
   const gs = setup.ghostscript, td = setup.tracedraw_cli;
@@ -386,19 +503,55 @@ drop.addEventListener("drop", e => [...e.dataTransfer.files].forEach(add));
 // Dropping anywhere on the window works too.
 window.addEventListener("dragover", e => e.preventDefault());
 window.addEventListener("drop", e => { e.preventDefault(); if (!e.target.closest("#drop")) [...e.dataTransfer.files].forEach(add); });
+const OPT_IDS = ["opt-cdr", "opt-cmyk", "opt-edit"];
+const opts = () => ({ cdr: $("#opt-cdr").checked, cmyk: $("#opt-cmyk").checked, edit: $("#opt-edit").checked });
+for (const id of OPT_IDS) {
+  const saved = store.get(id);
+  if (saved !== null) $("#" + id).checked = saved === "1";
+}
+let reapplyTimer = null;
+OPT_IDS.forEach(id => $("#" + id).addEventListener("change", e => {
+  store.set(id, e.target.checked ? "1" : "0");
+  // The file on screen is fixed again with the new options (after a short pause, so
+  // flipping both switches starts one run, not two).
+  clearTimeout(reapplyTimer);
+  reapplyTimer = setTimeout(() => {
+    const job = jobs.find(j => j.id === selected);
+    const o = opts();
+    if (job && !job.busy && job.data && ["ok", "error"].includes(job.data.status)
+        && (job.opts.cdr !== o.cdr || job.opts.cmyk !== o.cmyk || job.opts.edit !== o.edit)) run(job);
+  }, 450);
+}));
+
+function closeJob(id) {
+  const i = jobs.findIndex(j => j.id === id);
+  if (i < 0 || jobs[i].busy) return;
+  const [job] = jobs.splice(i, 1);
+  if (job.data && job.data.job)       // delete its results and previews on this computer now
+    fetch("/api/close", { method: "POST", body: JSON.stringify({ job: job.data.job }) }).catch(() => {});
+  if (selected === id) selected = (jobs[i] || jobs[i - 1] || {}).id ?? null;
+  renderList(); renderDetail();
+}
+
 $("#clear").addEventListener("click", () => {
-  for (let i = jobs.length - 1; i >= 0; i--) if (!jobs[i].busy) jobs.splice(i, 1);
+  for (let i = jobs.length - 1; i >= 0; i--) if (!jobs[i].busy) {
+    const d = jobs[i].data;
+    if (d && d.job) fetch("/api/close", { method: "POST", body: JSON.stringify({ job: d.job }) }).catch(() => {});
+    jobs.splice(i, 1);
+  }
   if (!jobs.find(j => j.id === selected)) selected = jobs[0]?.id ?? null;
   renderList(); renderDetail();
 });
 
 function add(file) {
-  const job = { id: ++seq, file, password: "", busy: false, data: null, view: { page: 0, mode: "compare", out: "safe" } };
+  const job = { id: ++seq, file, password: "", busy: false, data: null, opts: opts(), view: { page: 0, mode: "compare", doneOpen: false } };
   jobs.unshift(job); selected = job.id; run(job);
 }
 
 async function run(job, password = job.password) {
-  job.password = password; job.busy = true; job.started = Date.now(); job.data = null;
+  const old = job.data && job.data.job;
+  if (old) fetch("/api/close", { method: "POST", body: JSON.stringify({ job: old }) }).catch(() => {});
+  job.password = password; job.busy = true; job.started = Date.now(); job.data = null; job.saved = null; job.opts = opts();
   renderList(); renderDetail();
   try {
     const res = await fetch("/api/fix", {
@@ -406,8 +559,9 @@ async function run(job, password = job.password) {
       headers: {
         "X-Filename": encodeURIComponent(job.file.name),
         "X-Password": encodeURIComponent(password),
-        "X-Cmyk": $("#opt-cmyk").checked ? "1" : "0",
-        "X-Cdr": $("#opt-cdr").checked ? "1" : "0",
+        "X-Cmyk": job.opts.cmyk ? "1" : "0",
+        "X-Cdr": job.opts.cdr ? "1" : "0",
+        "X-Editable": job.opts.edit ? "1" : "0",
       },
     });
     job.data = await res.json();
@@ -430,16 +584,33 @@ function chipFor(job) {
 function metaFor(job) {
   const d = job.data || {};
   return [size(job.file.size), d.pages ? `${d.pages} ${t(d.pages > 1 ? "pages" : "page").toLowerCase()}` : "",
-          d.seconds != null && !job.busy ? `${d.seconds} s` : ""].filter(Boolean).join(" · ");
+          d.seconds != null && !job.busy ? `${d.seconds} s` : "",
+          job.opts.cdr ? t("with-cdr") : "", job.opts.cmyk ? t("with-cmyk") : "",
+          job.opts.edit ? t("with-edit") : ""].filter(Boolean).join(" · ");
+}
+
+// Tell the app how many fixed files nobody saved yet, so it can ask before quitting.
+let lastUnsaved = "";
+function reportUnsaved() {
+  if (!DESK) return;
+  const n = jobs.filter(j => !j.busy && j.data && j.data.status === "ok" && !(j.saved && j.saved.saved)).length;
+  const key = `${n}|${lang}`;
+  if (key === lastUnsaved) return;
+  lastUnsaved = key;
+  native("set_unsaved", { count: n, message: t("unsaved").replace("{n}", n), quit: t("quit"), cancel: t("cancel") }).catch(() => {});
 }
 
 function renderList() {
+  reportUnsaved();
+  if (DESK) $("footer [data-t]").textContent = t("privacy-desk");
   const list = $("#list");
   $("#clear").hidden = !jobs.some(j => !j.busy);
   if (!jobs.length) { list.innerHTML = `<div class="empty-list">${esc(t("no-files"))}</div>`; return; }
-  list.innerHTML = jobs.map(j => `<button type="button" class="item ${j.id === selected ? "on" : ""}" data-id="${j.id}" aria-current="${j.id === selected}">
-      <span class="nm" title="${esc(j.file.name)}">${esc(j.file.name)}</span>${chipFor(j)}<span class="mt">${esc(metaFor(j))}</span></button>`).join("");
+  list.innerHTML = jobs.map(j => `<div class="row"><button type="button" class="item ${j.id === selected ? "on" : ""}" data-id="${j.id}" aria-current="${j.id === selected}">
+      <span class="nm" title="${esc(j.file.name)}">${esc(j.file.name)}</span>${chipFor(j)}<span class="mt">${esc(metaFor(j))}</span></button>
+      ${j.busy ? "" : `<button type="button" class="x" data-close="${j.id}" aria-label="${esc(t("close"))}" title="${esc(t("close"))}">${X}</button>`}</div>`).join("");
   $$(".item", list).forEach(b => b.addEventListener("click", () => { selected = +b.dataset.id; renderList(); renderDetail(); }));
+  $$("[data-close]", list).forEach(b => b.addEventListener("click", () => closeJob(+b.dataset.close)));
 }
 
 const ICONS = {
@@ -448,6 +619,9 @@ const ICONS = {
   warn: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17v.01"/></svg>`,
   error: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>`,
 };
+const X = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>`;
+const CHEV = `<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>`;
+const OPEN = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>`;
 const DL = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>`;
 const AGAIN = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>`;
 
@@ -458,20 +632,22 @@ function noteList(msgs) {
 }
 
 function renderDetail() {
+  reportUnsaved();
   const box = $("#detail");
   const job = jobs.find(j => j.id === selected);
   if (!job) {
     box.innerHTML = `<div class="welcome">
       <h2>${esc(t("w-title"))}</h2><p>${esc(t("w-sub"))}</p>
       <div class="outs">
-        <div class="out"><span class="tag">${esc(t("tag-safe"))}</span><b>name-corel-safe.pdf</b><p>${esc(t("w-safe"))}</p></div>
-        <div class="out"><span class="tag">${esc(t("tag-edit"))}</span><b>name-editable-text.pdf</b><p>${esc(t("w-edit"))}</p></div>
+        <div class="out"><span class="tag">${esc(t("tag-safe"))}</span><b>name-fixed.pdf</b><p>${esc(t("w-safe"))}</p></div>
+        <div class="out"><span class="tag">${esc(t("tag-cdr"))}</span><b>name.cdr</b><p>${esc(t("w-cdr"))}</p></div>
       </div>
       <p class="hint">${esc(t("w-hint"))}</p></div>`;
     return;
   }
   const d = job.data || {};
-  const head = `<div class="d-head"><div><h2>${esc(job.file.name)}</h2><div class="meta">${esc(metaFor(job))}</div></div>${chipFor(job)}</div>`;
+  const head = `<div class="d-head"><div><h2>${esc(job.file.name)}</h2><div class="meta">${esc(metaFor(job))}</div></div>
+    <div class="d-side">${chipFor(job)}${job.busy ? "" : `<button type="button" class="icon-btn close-job" aria-label="${esc(t("close"))}" title="${esc(t("close"))}">${X}</button>`}</div></div>`;
   if (job.busy) {
     box.innerHTML = `${head}<div class="bar"><i></i></div><p class="busy-note">${esc(t("fixing-note"))} <span id="elapsed"></span></p>`;
     tick(job); return;
@@ -480,21 +656,71 @@ function renderDetail() {
   const attention = msgs.filter(m => m.level === "warn" || m.level === "error");
   const rest = msgs.filter(m => m.level !== "warn" && m.level !== "error");
   const pw = d.status === "needs_password" || d.status === "wrong_password";
-  const dl = (d.files || []).map((f, i) => `<a class="btn ${i === 0 ? "primary" : ""}" href="/files/${d.job}/${encodeURIComponent(f.name)}" download>${DL}${esc(f.label)} <small>${size(f.size)}</small></a>`).join("");
+  const files = d.files || [];
+  // What "Open in CorelDRAW" opens: the .cdr when there is one, else the PDF.
+  const corelFile = files.find(f => f.name.endsWith(".cdr")) || files.find(f => f.name.endsWith(".pdf"));
+  const dl = DESK
+    ? (files.length ? `<button type="button" class="btn primary save" data-names="*">${DL}${esc(t("save-all"))}</button>` : "")
+      + (corelFile ? `<button type="button" class="btn corel open-corel">${OPEN}${esc(t("open-corel"))}</button>` : "")
+    : files.map((f, i) => `<a class="btn ${i === 0 ? "primary" : ""}" href="/files/${d.job}/${encodeURIComponent(f.name)}" download>${DL}${esc(f.label)} <small>${size(f.size)}</small></a>`).join("");
+  const single = DESK && files.length > 1
+    ? `<div class="files-row">${files.map(f => `<button type="button" class="btn ghost save" data-names="${esc(f.name)}">${DL}${esc(f.label)} <small>${size(f.size)}</small></button>`).join("")}</div>` : "";
   const again = d.status === "ok" || d.status === "error" ? `<button type="button" class="btn again">${AGAIN}${esc(t("again"))}</button>` : "";
   box.innerHTML = `${head}
     ${pw ? `<form class="pw"><input type="password" placeholder="${esc(t("pw-ph"))}" autocomplete="off" required aria-label="${esc(t("pw-ph"))}"><button class="btn primary" type="submit">${esc(t("open-pw"))}</button></form>` : ""}
     ${dl || again ? `<div class="actions">${dl}${again}</div>` : ""}
+    ${single}
+    ${job.saved ? savedLine(job.saved) : ""}
     <div class="notes">
       ${attention.length ? `<section><h3>${esc(t("attention"))}</h3>${noteList(attention)}</section>` : ""}
-      ${rest.length ? `<section><h3>${esc(t("done"))}</h3>${noteList(rest)}</section>` : ""}
+      ${rest.length ? `<details class="done" ${job.view.doneOpen ? "open" : ""}><summary>${CHEV}<b>${esc(t("done-sum"))}</b><span>· ${rest.length} ${esc(t("steps"))}</span></summary>${noteList(rest)}</details>` : ""}
     </div>
     ${d.previews && d.previews.length ? `<section class="pv" aria-label="${esc(t("preview"))}"></section>` : ""}`;
+  const det = $("details.done", box);
+  if (det) det.addEventListener("toggle", () => { job.view.doneOpen = det.open; });
+  const closeBtn = $(".close-job", box);
+  if (closeBtn) closeBtn.addEventListener("click", () => closeJob(job.id));
+  const corelBtn = $(".open-corel", box);
+  if (corelBtn) corelBtn.addEventListener("click", () => openInCorel(job, corelFile.name, corelBtn));
+  $$(".save", box).forEach(b => b.addEventListener("click", () => saveFiles(job, b.dataset.names === "*" ? files.map(f => f.name) : [b.dataset.names])));
+  $$(".reveal", box).forEach(b => b.addEventListener("click", () => native("reveal", { path: b.dataset.path })
+    .catch(e => { job.saved = { error: String(e && e.message || e) }; renderDetail(); })));
   const againBtn = $(".again", box);
   if (againBtn) againBtn.addEventListener("click", () => run(job));
   const form = $(".pw", box);
   if (form) { $("input", form).focus(); form.addEventListener("submit", e => { e.preventDefault(); run(job, $("input", form).value); }); }
   if (d.previews && d.previews.length) renderPreview($(".pv", box), job);
+}
+
+function savedLine(sv) {
+  if (sv.error) return `<p class="saved err" role="status">${esc(t("save-failed"))}: ${esc(sv.error)}</p>`;
+  const names = sv.saved.map(x => x.name).join("\n");
+  const what = sv.saved.length === 1 ? `${t("saved")} ${sv.folderName}: ${sv.saved[0].name}`
+    : `${t("saved-n").replace("{n}", sv.saved.length)} ${sv.folderName}`;
+  return `<p class="saved" role="status">${ICONS.ok}<span title="${esc(names)}">${esc(what)}</span>
+    <button type="button" class="reveal" data-path="${esc(sv.saved[0].path)}">${esc(t(isMac ? "show-finder" : "show-folder"))}</button></p>`;
+}
+
+async function openInCorel(job, name, btn) {
+  btn.disabled = true;
+  try {
+    let hit = job.saved && job.saved.saved && job.saved.saved.find(x => x.name === name);
+    if (!hit) {
+      const r = await post("/api/save", { job: job.data.job, names: [name] });
+      job.saved = { ...r, folderName: r.folder.split(/[\\/]/).filter(Boolean).pop() || r.folder };
+      hit = r.saved[0];
+    }
+    await native("open_path", { path: hit.path });
+  } catch (e) { job.saved = { error: String(e && e.message || e) }; }
+  if (job.id === selected) renderDetail();
+}
+
+async function saveFiles(job, names) {
+  try {
+    const r = await post("/api/save", { job: job.data.job, names });
+    job.saved = { ...r, folderName: r.folder.split(/[\\/]/).filter(Boolean).pop() || r.folder };
+  } catch (e) { job.saved = { error: e.message }; }
+  if (job.id === selected) renderDetail();
 }
 
 function tick(job) {
@@ -506,26 +732,24 @@ function tick(job) {
 
 function renderPreview(box, job) {
   const d = job.data, v = job.view, p = d.previews[v.page], u = rel => `/files/${d.job}/${rel}`;
+  const outName = t("result");
   const pages = d.previews.length > 1 ? `<div class="pages">${d.previews.map((q, i) =>
     `<button type="button" class="${i === v.page ? "on" : ""}" data-i="${i}">${esc(t("page"))} ${q.page}</button>`).join("")}</div>` : "";
   const seg = (name, items, cur) => `<div class="seg" role="group">${items.map(([k, label]) =>
     `<button type="button" data-${name}="${k}" class="${k === cur ? "on" : ""}">${esc(label)}</button>`).join("")}</div>`;
   const bar = `<div class="pv-bar"><span class="label">${esc(t("preview"))}</span>
-    ${v.mode === "compare" ? seg("out", [["safe", t("safe")], ["editable", t("editable")]], v.out) : ""}
     ${seg("mode", [["compare", t("compare")], ["side", t("side")]], v.mode)}</div>`;
-  const outName = v.out === "safe" ? t("safe") : t("editable");
   const stage = v.mode === "compare"
     ? `<div class="stage"><div class="cmp" style="--x:50%">
         <img src="${u(p.original)}" alt="${esc(t("original"))} ${p.page}" draggable="false">
-        <img class="after" src="${u(p[v.out])}" alt="${esc(outName)} ${p.page}" draggable="false">
+        <img class="after" src="${u(p.result)}" alt="${esc(outName)} ${p.page}" draggable="false">
         <span class="handle"></span><span class="tagl">${esc(t("original"))}</span><span class="tagr">${esc(outName)}</span>
         <input type="range" min="0" max="100" value="50" aria-label="${esc(t("compare"))}"></div></div>`
-    : `<div class="sbs">${[["original", t("original")], ["safe", t("safe")], ["editable", t("editable")]].map(([k, label]) =>
+    : `<div class="sbs">${[["original", t("original")], ["result", t("result")]].map(([k, label]) =>
         `<figure><figcaption>${esc(label)}</figcaption><img loading="lazy" src="${u(p[k])}" alt="${esc(label)} ${p.page}"></figure>`).join("")}</div>`;
   box.innerHTML = bar + pages + stage;
   $$("[data-i]", box).forEach(b => b.addEventListener("click", () => { v.page = +b.dataset.i; renderPreview(box, job); }));
   $$("[data-mode]", box).forEach(b => b.addEventListener("click", () => { v.mode = b.dataset.mode; renderPreview(box, job); }));
-  $$("[data-out]", box).forEach(b => b.addEventListener("click", () => { v.out = b.dataset.out; renderPreview(box, job); }));
   const range = $("input[type=range]", box);
   if (range) range.addEventListener("input", () => $(".cmp", box).style.setProperty("--x", range.value + "%"));
 }

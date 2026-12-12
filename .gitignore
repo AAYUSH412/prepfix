@@ -26,3 +26,10 @@ bin/
 .DS_Store
 .idea/
 .vscode/
+
+# Desktop app build output and downloaded build tools
+build-deps/
+desktop/build/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+desktop.json

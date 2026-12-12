@@ -15,11 +15,14 @@ PDFS = ROOT / "testset/pdfs"
 OUT = ROOT / "testset/mac-out/run"
 
 # file prefix -> (expected status, text that must appear in the messages, extra password)
+# Keys ending in "e" run with editable=True (and a .cdr).
 EXPECT = {
     "01": ("ok", "match the original", ""),
     "02": ("ok", "Transparency found", ""),
     "03": ("ok", "Transparency found", ""),
+    "01e": ("ok", "with its text kept editable", ""),    # no transparency: CDR keeps text
     "04": ("ok", "is not inside the PDF and not on this computer", ""),
+    "04e": ("ok", "is not inside the PDF and not on this computer", ""),
     "04c": ("ok", "installed on this computer", ""),   # 04 renamed to an installed SHREE font
     "05": ("ok", "restrictions were removed", ""),
     "06": ("needs_password", "locked with a password", ""),
@@ -32,6 +35,7 @@ EXPECT = {
     "12": ("ok", "match the original", ""),
     "13": ("ok", "match the original", ""),
     "14": ("ok", "Transparency found", ""),
+    "14e": ("ok", "with text as curves", ""),          # transparency: CDR from the flattened PDF
     "15": ("ok", "20 page", ""),
 }
 
@@ -50,7 +54,7 @@ def renamed_font(src: Path, name: str) -> bytes:
 
 def packed(wd: Path, font: str) -> bool:
     import pikepdf
-    ed = next(wd.glob("*-editable-text.pdf"))
+    ed = next(wd.glob("*-editable.pdf"))
     with pikepdf.open(ed) as p:
         return any(font_core(n) == font and emb for n, emb in fixer.scan(p)["fonts"].items())
 
@@ -92,20 +96,33 @@ def main():
         data = src.read_bytes()
         if key == "04c":
             data = renamed_font(src, "/SHREE_GUJ_OTF_0768")
-        r = fixer.fix(data, src.name, wd, password=pw, make_cdr=(key == "01"))
+        editable = key.endswith("e") or key == "04c"
+        r = fixer.fix(data, src.name, wd, password=pw, editable=editable,
+                      make_cdr=key in ("01", "01e", "14e"))
+        # One PDF is handed over (plus the .cdr when asked).
+        pdfs = [f["name"] for f in r.files if f["name"].endswith(".pdf")]
+        if r.status == "ok" and pdfs != [f"{src.stem}-{'editable' if editable else 'fixed'}.pdf"]:
+            print(f"FAIL {key}: expected one PDF, got {pdfs}")
+            fails += 1
+            continue
         msgs = " | ".join(f"[{m['level']}] {m['text']}" for m in r.messages)
         good = r.status == status and text in msgs
         cdr = next(wd.glob("*.cdr"), None)
-        if cdr and good:
+        if cdr and good and not editable:
             # Every filled shape of the corel-safe PDF must still be filled in the CDR
             # (open outlines lost their fill: card 78's heading vanished, 2026-12-11).
-            a = filled_shapes(next(wd.glob("*-corel-safe.pdf")))
+            a = filled_shapes(next(wd.glob("*-fixed.pdf")))
             b = filled_shapes(cdr)
             good = a == b
             msgs += f" | [test] filled shapes PDF={a} CDR={b}"
-        if key == "04" and good:
+        if key == "04e" and good:
             # The missing font must NOT be packed into the editable file as a look-alike.
             good = "Look-alike font packed" not in msgs and not packed(wd, "SHREE-GUJ7")
+        if key == "04c" and good:
+            # The installed font must really be used (packed into the editable file),
+            # not only reported: the packaged app has no fontconfig to find it.
+            good = packed(wd, "SHREE_GUJ_OTF_0768")
+            msgs += f" | [test] installed font packed={good}"
         fails += not good
         print(f"{'PASS' if good else 'FAIL'} {key} {r.status:15} {r.seconds:5.1f}s "
               f"files={[f['name'] for f in r.files]}")

@@ -8,7 +8,7 @@ The fixer's report names the missing font and links to gujaratifontstyle.com:
 
 **How to use it:**
 1. Download the font and copy it into this folder. Installing it on the computer (Font Book on Mac, right-click → Install on Windows) also works.
-2. Press **Fix again** on the page. Ghostscript reads this folder (`-sFONTPATH`), so both output files come out with the right letters.
+2. Press **Fix again** on the page. Ghostscript reads this folder (`-sFONTPATH`), so the output comes out with the right letters.
 
 **Matching:**
 - Matching uses the name **inside** the font file (its PostScript name), not the file name. For example, `SHREE7.TTF` from the site is internally `SHREE_GUJ_OTF_0768`.

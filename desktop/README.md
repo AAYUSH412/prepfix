@@ -1,0 +1,105 @@
+# prepfix desktop app
+
+The same fixer as the web page, in its own window. Nothing to install besides the app:
+Ghostscript, TraceDraw (`.cdr`) and Python are packed inside it.
+
+Status: **macOS on Apple Silicon** (M1 and newer). Windows comes next.
+
+## Install (Mac)
+
+1. Open `prepfix_<version>_aarch64.dmg` and drag **prepfix** into **Applications**.
+2. The app is not signed with a paid Apple certificate, so macOS stops it the first time:
+   - double-click **prepfix**, and close the warning;
+   - open **System Settings → Privacy & Security**, scroll down, click **Open Anyway**, and confirm.
+
+   Or, in Terminal, once: `xattr -dr com.apple.quarantine /Applications/prepfix.app`
+3. After that it opens normally.
+
+## Using it
+
+- **Drop files** on the window, or click the drop zone.
+- You get **one PDF** (`name-fixed.pdf`: text as curves, transparency flattened) and **one `.cdr`**.
+- **Also make a .cdr file** is on by default. **Convert colours to CMYK** and **Keep text editable**
+  are off. Keep text editable gives `name-editable.pdf` instead, with real text (the fonts must be
+  installed). The `.cdr` then keeps its text editable too, unless the file has transparency.
+- Changing a switch fixes the open file again with the new setting.
+- **Save all** saves the results into **Downloads**. **Change…** picks another folder; the app remembers it.
+  Files are never overwritten: a second copy is saved as `name (2).pdf`.
+- **Open in CorelDRAW** saves the `.cdr` (or the PDF when there is no `.cdr`)
+  and opens it with the program this computer uses for that file type.
+- **Show in Finder** shows the saved file.
+- **What was done** lists every step; click it to expand. Warnings stay visible above it.
+- **×** closes a file and deletes its working copies at once.
+- Missing fonts: put the `.ttf` in `~/.prepfix/fonts` (or install it), then **Fix again**.
+
+### Where files are kept, and when they are deleted
+
+| What | Where | Deleted |
+|---|---|---|
+| Working copies (results, previews) | `<temp>/prepfix/session-…/` (Mac: `$TMPDIR`, Windows: `%TEMP%`) | When you close the file (×), fix it again, or quit the app |
+| Leftovers after a crash | same | At the next start: each running app locks its session folder, so an unlocked one is left over |
+| The server log (`desktop.log`) | the session folder | With it, when you quit |
+| Files you saved | Downloads, or the folder you chose | Never. They are yours |
+| Fonts, chosen save folder | `~/.prepfix/fonts`, `~/.prepfix/desktop.json` | Never |
+
+If fixed files are not saved yet when you quit, the app asks first: "Quit anyway" or "Cancel".
+
+## How it is built
+
+```
+prepfix.app
+├── Contents/MacOS/prepfix-desktop        Tauri 2 window (Rust, src-tauri/)
+└── Contents/Resources/payload/
+    ├── server/prepfix-server             prepfix's web server, frozen with PyInstaller (one folder)
+    └── bin/gs, bin/tracedraw-cli         Ghostscript and TraceDraw
+```
+
+On start the window shows a local "Starting…" page and runs `prepfix-server` with
+`PORT=0` (it takes 48765–48767 if free, else any port) and a random token. When the server prints
+its address, the window opens `http://127.0.0.1:<port>/?t=<token>`.
+
+- **Only on 127.0.0.1.** Nothing is reachable from other computers.
+- **The token** guards the endpoints that write files (`/api/save`, `/api/save-dir`), so a website
+  open in a browser can't use them.
+- **Native actions** (choose a folder, show in Finder, open a file or link) are Tauri commands.
+  The page counts as a remote origin to Tauri, so `build.rs` declares those four commands as
+  permissions and `main.rs` grants exactly them to that one address at run time.
+- **The server stops with the app.** It is killed on quit, and it also exits by itself when its stdin
+  pipe closes, so a crashed app doesn't leave it running.
+- **Ghostscript** is built from Artifex's source release with its own bundled libraries and no
+  Homebrew (`otool -L` must show only `/usr/lib` and `/System`). Its resource files are compiled
+  into the one binary.
+- **Fonts** are found by reading the font files' names (`prepfix/fonts.py`), not with fontconfig,
+  so it works the same on any Mac or PC.
+
+## Build it yourself (Mac, Apple Silicon)
+
+You need: Xcode command line tools, [uv](https://docs.astral.sh/uv/), Rust, the Tauri CLI
+(`cargo install tauri-cli --version "^2" --locked`), and `tracedraw-cli` 0.60.1+ built as in the
+main README (in `bin/`, a `tracedraw*/target/release/` folder, or `TRACEDRAW_CLI`).
+
+```sh
+./desktop/build-mac.sh
+```
+
+The script:
+1. builds Ghostscript once into `build-deps/` (about 3 minutes);
+2. freezes the server with PyInstaller;
+3. puts the server, `gs` and `tracedraw-cli` into `desktop/build/payload/`;
+4. runs `desktop/smoke_test.py`, which starts the frozen server the way the app does, with a bare PATH.
+   It checks Ghostscript and TraceDraw, fixes `testset/pdfs/01` with a `.cdr`, and checks that the
+   server stops when its stdin closes;
+5. runs `cargo tauri build`.
+
+The result is in `desktop/src-tauri/target/release/bundle/` (`macos/prepfix.app`, `dmg/*.dmg`).
+The app is ad-hoc signed (`signingIdentity: "-"`), not notarized.
+
+To check the native actions without clicking: `PREPFIX_DIAG=1 prepfix.app/Contents/MacOS/prepfix-desktop`.
+The page then calls one command and logs the answer as a `/diag?...` line in `desktop.log` in the session folder (`$TMPDIR/prepfix/session-*/`).
+
+## Licenses
+
+The app bundles Ghostscript (AGPL-3.0), so the app is AGPL-3.0 like the rest of prepfix. Whoever
+hands out the app must also offer the source: this repository and Ghostscript's
+(<https://github.com/ArtifexSoftware/ghostpdl-downloads/releases>). `LICENSE` and `THIRD_PARTY.md`
+are inside the app (`Contents/Resources/`).

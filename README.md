@@ -1,6 +1,6 @@
 # prepfix
 
-Customer PDFs that won't open right in **CorelDRAW**? Drop them in. The fixer repairs each file and gives you two PDFs that CorelDRAW opens, plus an optional `.cdr`. Every page is checked against the original.
+Customer PDFs that won't open right in **CorelDRAW**? Drop them in. The fixer repairs each file and gives you **one PDF** that CorelDRAW opens right, plus a `.cdr`. Every page is checked against the original.
 
 It runs **on your own computer**. Nothing is uploaded.
 
@@ -8,13 +8,14 @@ Built for print designers who receive customer files, including Gujarati wedding
 
 | You get | What it is |
 |---|---|
-| `name-corel-safe.pdf` | PDF 1.3. Always opens in CorelDRAW. Text becomes curves, and a page with transparency becomes one picture. **Use this first.** |
-| `name-editable-text.pdf` | PDF 1.4. Text and shapes stay editable. Use it to change wording. |
-| `name.cdr` (optional) | A CorelDRAW file, version 24 (CorelDRAW 2022/2023), made with [TraceDraw](https://github.com/tracedraw/tracedraw). |
+| `name-fixed.pdf` | PDF 1.3. Always opens right in CorelDRAW. Text becomes curves, and a page with transparency becomes one picture. |
+| `name.cdr` | A CorelDRAW file, version 24 (CorelDRAW 2022/2023), made with [TraceDraw](https://github.com/tracedraw/tracedraw). On by default in the app; `--cdr` on the command line. |
+
+Need to change the wording? Turn on **Keep text editable** (`--editable`). You then get `name-editable.pdf` instead: PDF 1.4 with real text (the fonts must be installed). The `.cdr` keeps its text editable too when the file has no transparency. With transparency it is made from the flattened version, because a CDR made from a file with blends loses them.
 
 ## What it fixes
 
-- **Transparency, soft masks and blend modes** (black boxes, missing objects): flattened in the corel-safe file.
+- **Transparency, soft masks and blend modes** (black boxes, missing objects): flattened in the PDF.
 - **Fonts not inside the PDF.** It names the font and links to [gujaratifontstyle.com](https://gujaratifontstyle.com) to find it. Put the font in `fonts/` and fix again. It never packs a wrong look-alike font under the real name.
 - **Letters that come out empty in CorelDRAW** (unclosed outlines): closed so they fill.
 - **Locked files:**
@@ -28,7 +29,16 @@ Built for print designers who receive customer files, including Gujarati wedding
 - **AI and EPS files:** converted first.
 - **Images saved with a `.pdf` name** (WebP, PNG, JPEG): detected, and a PNG copy is given.
 
-## Install
+## Desktop app (Mac)
+
+The easiest way: one app with everything inside (Ghostscript, TraceDraw, Python). Results save to
+Downloads (or a folder you pick), and **Open in CorelDRAW** opens the `.cdr` directly.
+
+Apple Silicon Macs for now; Windows is next. It isn't signed with a paid Apple certificate, so
+the first time macOS asks you to allow it (**System Settings → Privacy & Security → Open Anyway**).
+See [desktop/README.md](desktop/README.md) for install steps and how to build it.
+
+## Install (from source)
 
 You need **Python 3.11+**, **[uv](https://docs.astral.sh/uv/)** and **Ghostscript**:
 
@@ -100,7 +110,9 @@ claude mcp add prepfix -- uv run --directory /full/path/to/prepfix --extra mcp p
 | `TRACEDRAW_CLI` | `bin/`, a `tracedraw*/target/release/` build, PATH, or the Mac app | TraceDraw for `.cdr` |
 | `PREPFIX_CDR_VERSION` | `24` | CDR version (CorelDRAW 2022/2023) |
 | `PREPFIX_FONTS` | `fonts/` (or `~/.prepfix/fonts`) | Extra fonts folder |
-| `PREPFIX_HOME` | this folder (or `~/.prepfix`) | Where `fonts/` and `work/` live |
+| `PREPFIX_HOME` | this folder (or `~/.prepfix`) | Where `fonts/` lives |
+| `PREPFIX_WORK` | `<temp>/prepfix-web/work` | Where the web page works on files (deleted when a file is closed, or after 24 hours) |
+| `PREPFIX_DESKTOP_TOKEN` | unset | Set by the desktop app: turns on saving into a folder |
 | `PORT` | `8765` | Web page port (it only listens on 127.0.0.1) |
 
 ## Tests

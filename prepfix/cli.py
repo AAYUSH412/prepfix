@@ -1,7 +1,8 @@
 """prepfix: the PDF fixer on the command line (for people, scripts and AI agents).
 
-    prepfix card.pdf                    # writes card-corel-safe.pdf and card-editable-text.pdf next to it
+    prepfix card.pdf                    # writes card-fixed.pdf next to it
     prepfix *.pdf --cdr -o fixed/       # also a CorelDRAW .cdr, into fixed/
+    prepfix card.pdf --editable         # card-editable.pdf instead: text stays editable
     prepfix card.pdf --json             # one JSON object per file, for scripts and agents
     prepfix --doctor                    # are Ghostscript and TraceDraw installed?
 
@@ -24,7 +25,8 @@ ICON = {"ok": "✓", "info": "·", "warn": "!", "error": "✗"}
 
 
 def fix_file(path: str | Path, out_dir: str | Path | None = None, *, cdr: bool = False,
-             cmyk: bool = False, password: str = "", previews: bool = False) -> dict:
+             cmyk: bool = False, password: str = "", previews: bool = False,
+             editable: bool = False) -> dict:
     """Fix one file and put the results in out_dir (default: the input's folder).
     Returns a plain dict (status, messages, files with full paths). Never raises for a bad
     customer file; status tells what happened."""
@@ -42,7 +44,7 @@ def fix_file(path: str | Path, out_dir: str | Path | None = None, *, cdr: bool =
     # Work in a temporary folder so the input copies and scratch files never reach out_dir.
     with tempfile.TemporaryDirectory(prefix="prepfix-") as tmp:
         r = fixer.fix(src.read_bytes(), src.name, Path(tmp), password=password,
-                      cmyk=cmyk, make_cdr=cdr)
+                      cmyk=cmyk, make_cdr=cdr, editable=editable)
         for f in r.files:
             dst = out / f["name"]
             shutil.move(str(Path(tmp) / f["name"]), dst)
@@ -62,11 +64,14 @@ def _tracedraw_version() -> str | None:
     source tree when it is our own build, else just say it runs."""
     exe = shutil.which(fixer.TRACEDRAW) or fixer.TRACEDRAW
     try:
-        p = subprocess.run([exe], capture_output=True, text=True, timeout=20)
+        p = subprocess.run([exe], capture_output=True, text=True, timeout=20, **fixer.NO_WINDOW)
     except (OSError, subprocess.TimeoutExpired):
         return None
     if "tracedraw-cli convert" not in p.stdout + p.stderr:
         return None
+    label = Path(exe).with_name("tracedraw-cli.version")   # written by the desktop build
+    if label.exists():
+        return f"TraceDraw {label.read_text().strip()}"
     cargo = Path(exe).resolve().parents[2] / "Cargo.toml"
     if cargo.exists():
         import re
@@ -80,7 +85,8 @@ def doctor() -> dict:
     """What the fixer needs, and whether this computer has it."""
     def version(cmd):
         try:
-            p = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=20,
+                               **fixer.NO_WINDOW)
             return (p.stdout or p.stderr).strip().splitlines()[0] if p.returncode == 0 else None
         except (OSError, subprocess.TimeoutExpired, IndexError):
             return None
@@ -113,12 +119,14 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="prepfix",
         description="Make customer PDFs (also AI/EPS) open right in CorelDRAW. For each file "
-                    "it writes NAME-corel-safe.pdf (PDF 1.3, text as curves, transparency "
-                    "flattened) and NAME-editable-text.pdf (PDF 1.4, text kept).")
+                    "it writes NAME-fixed.pdf (PDF 1.3, text as curves, transparency flattened), "
+                    "or NAME-editable.pdf (PDF 1.4, text kept) with --editable.")
     ap.add_argument("files", nargs="*", help="PDF, AI or EPS files")
     ap.add_argument("-o", "--out", help="output folder (default: next to each input file)")
     ap.add_argument("--cdr", action="store_true", help="also write a CorelDRAW .cdr (needs tracedraw-cli)")
     ap.add_argument("--cmyk", action="store_true", help="convert colours to CMYK")
+    ap.add_argument("--editable", action="store_true",
+                    help="keep text editable (PDF 1.4; needs the fonts; may show transparency wrong)")
     ap.add_argument("--password", default=os.environ.get("PREPFIX_PASSWORD", ""),
                     help="password to open a locked PDF (or set PREPFIX_PASSWORD)")
     ap.add_argument("--previews", action="store_true", help="also save before/after page pictures")
@@ -151,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
     failed = 0
     for f in a.files:
         res = fix_file(f, a.out, cdr=a.cdr, cmyk=a.cmyk, password=a.password,
-                       previews=a.previews)
+                       previews=a.previews, editable=a.editable)
         failed += res["status"] != "ok"
         if a.json:
             print(json.dumps(res, ensure_ascii=False), flush=True)
