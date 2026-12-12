@@ -1,0 +1,28 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+
+# Never publish: customer files, fonts, job output, private notes
+work/
+fonts/*
+!fonts/README.md
+testset/pdfs/
+testset/mac-out/
+*.har
+PLAN.md
+*.cdr
+real-cards/
+
+# TraceDraw source checkouts and builds (link to upstream instead)
+tracedraw/
+tracedraw-*/
+bin/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

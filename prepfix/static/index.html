@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF Fixer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%232459e0%22/%3E%3Cpath d=%22M11 16.5l3.5 3.5 7-7.5%22 fill=%22none%22 stroke=%22white%22 stroke-width=%223%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
+<style>
+  /* Google Sans Flex (SIL OFL 1.1, see fonts/OFL-google-sans-flex.txt), bundled so it works offline. */
+  @font-face { font-family: "GSF"; font-weight: 100 1000; font-display: swap;
+    src: url(/static/fonts/google-sans-flex-latin.woff2) format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "GSF"; font-weight: 100 1000; font-display: swap;
+    src: url(/static/fonts/google-sans-flex-latin-ext.woff2) format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+  :root {
+    --bg: #ffffff;
+    --panel: #f7f9fc;
+    --raised: #ffffff;
+    --line: #e4e9f0;
+    --line-strong: #cfd8e3;
+    --text: #0e1726;
+    --muted: #5d6879;
+    --faint: #8a94a5;
+    --accent: #2459e0;
+    --accent-hover: #1b47b8;
+    --accent-soft: #eaf0ff;
+    --on-accent: #ffffff;
+    --ok: #137a3c;   --ok-soft: #e8f6ee;
+    --warn: #a4520a; --warn-soft: #fff3e3;
+    --err: #b42318;  --err-soft: #fdeceb;
+    --shadow: 0 1px 2px rgba(14, 23, 38, .05), 0 4px 16px rgba(14, 23, 38, .06);
+    --checker: #eef1f5;
+    --radius: 14px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0d1117; --panel: #131a23; --raised: #18212c; --line: #253141; --line-strong: #344357;
+      --text: #e8edf4; --muted: #a2adbd; --faint: #748094;
+      --accent: #6d97ff; --accent-hover: #8eafff; --accent-soft: #1a2a4d; --on-accent: #0b1220;
+      --ok: #5fd08f; --ok-soft: #12301f; --warn: #f2b25c; --warn-soft: #36260f; --err: #ff8a80; --err-soft: #3a1714;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35); --checker: #1c2633;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d1117; --panel: #131a23; --raised: #18212c; --line: #253141; --line-strong: #344357;
+    --text: #e8edf4; --muted: #a2adbd; --faint: #748094;
+    --accent: #6d97ff; --accent-hover: #8eafff; --accent-soft: #1a2a4d; --on-accent: #0b1220;
+    --ok: #5fd08f; --ok-soft: #12301f; --warn: #f2b25c; --warn-soft: #36260f; --err: #ff8a80; --err-soft: #3a1714;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35); --checker: #1c2633;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 "GSF", system-ui, -apple-system, "Segoe UI", "Noto Sans Gujarati", "Gujarati Sangam MN", "Nirmala UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------- top bar */
+  .top {
+    display: flex; align-items: center; gap: 14px; padding: 12px 20px;
+    border-bottom: 1px solid var(--line); background: var(--bg); position: sticky; top: 0; z-index: 5;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .mark { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: var(--on-accent);
+    display: grid; place-items: center; flex: none; }
+  .brand h1 { font-size: 17px; font-weight: 650; margin: 0; letter-spacing: -0.01em; white-space: nowrap; }
+  .brand p { margin: 0; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .spacer { flex: 1; }
+  .tool { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 9px;
+    border: 1px solid var(--line); background: var(--raised); cursor: pointer; font-size: 13px; color: var(--muted); }
+  .tool:hover { border-color: var(--line-strong); color: var(--text); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.err { background: var(--err); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--raised); }
+  .seg button { border: 0; background: none; padding: 0 10px; height: 30px; cursor: pointer; font-size: 13px; color: var(--muted); }
+  .seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+  .setup { position: relative; }
+  .pop { position: absolute; right: 0; top: 40px; width: min(380px, calc(100vw - 32px)); background: var(--raised);
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 14px; font-size: 13.5px; display: none; }
+  .pop.open { display: block; }
+  .pop h3 { margin: 0 0 8px; font-size: 14px; }
+  .pop .row { display: flex; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); }
+  .pop .row:first-of-type { border-top: 0; }
+  .pop .row b { font-weight: 600; }
+  .pop code { font-size: 12px; color: var(--muted); word-break: break-all; }
+
+  /* ---------- layout */
+  .app { display: grid; grid-template-columns: 340px minmax(0, 1fr); min-height: calc(100% - 57px); }
+  .side { border-right: 1px solid var(--line); background: var(--panel); padding: 18px; display: flex; flex-direction: column; gap: 16px; }
+  .main { padding: 24px 28px 60px; min-width: 0; }
+
+  #drop {
+    border: 1.5px dashed var(--line-strong); border-radius: var(--radius); background: var(--raised);
+    padding: 22px 16px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  #drop:hover { border-color: var(--accent); }
+  #drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  #drop svg { color: var(--accent); }
+  #drop strong { display: block; font-size: 15.5px; font-weight: 620; margin-top: 6px; }
+  #drop span { color: var(--muted); font-size: 12.5px; }
+
+  .opts { display: grid; gap: 2px; }
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 2px; cursor: pointer; font-size: 13.5px; }
+  .switch small { display: block; color: var(--faint); font-size: 12px; }
+  .switch input { position: absolute; opacity: 0; pointer-events: none; }
+  .knob { width: 36px; height: 20px; border-radius: 99px; background: var(--line-strong); position: relative; flex: none; transition: background .15s; }
+  .knob::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  .switch input:checked + .knob { background: var(--accent); }
+  .switch input:checked + .knob::after { transform: translateX(16px); }
+  .switch input:focus-visible + .knob { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .list-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 600;
+    color: var(--faint); text-transform: uppercase; letter-spacing: .06em; padding: 0 2px; }
+  .list-head button { border: 0; background: none; color: var(--faint); cursor: pointer; font-size: 12px; text-transform: none; letter-spacing: 0; }
+  .list-head button:hover { color: var(--text); }
+  #list { display: grid; gap: 6px; }
+  .item { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; text-align: left; width: 100%;
+    border: 1px solid transparent; background: none; border-radius: 10px; padding: 9px 10px; cursor: pointer; }
+  .item:hover { background: var(--raised); border-color: var(--line); }
+  .item.on { background: var(--raised); border-color: var(--line-strong); box-shadow: var(--shadow); }
+  .item .nm { font-size: 13.5px; font-weight: 560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .mt { grid-column: 1; font-size: 12px; color: var(--faint); }
+  .item .chip { grid-row: 1 / span 2; grid-column: 2; }
+  .empty-list { color: var(--faint); font-size: 13px; padding: 4px 2px; }
+
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; border-radius: 99px; padding: 3px 9px; white-space: nowrap; }
+  .chip.ok { color: var(--ok); background: var(--ok-soft); }
+  .chip.warn { color: var(--warn); background: var(--warn-soft); }
+  .chip.err { color: var(--err); background: var(--err-soft); }
+  .chip.busy { color: var(--accent); background: var(--accent-soft); }
+  .spinner { width: 11px; height: 11px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner, .bar i { animation: none !important; } }
+
+  /* ---------- detail */
+  .welcome { max-width: 640px; margin: 40px auto; }
+  .welcome h2 { font-size: 24px; font-weight: 650; letter-spacing: -0.015em; margin: 0 0 6px; }
+  .welcome > p { color: var(--muted); margin: 0 0 24px; }
+  .outs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .out { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; background: var(--raised); }
+  .out b { display: block; margin-bottom: 4px; }
+  .out p { margin: 0; color: var(--muted); font-size: 13.5px; }
+  .out .tag { display: inline-block; font-size: 11.5px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 1px 7px; margin-bottom: 8px; }
+  .welcome .hint { margin: 18px 0 0; font-size: 13px; color: var(--faint); }
+
+  .d-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .d-head h2 { font-size: 20px; font-weight: 650; margin: 0; word-break: break-word; letter-spacing: -0.01em; }
+  .d-head .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .bar { height: 3px; border-radius: 3px; background: var(--accent-soft); overflow: hidden; margin-top: 18px; }
+  .bar i { display: block; height: 100%; width: 35%; background: var(--accent); border-radius: 3px; animation: slide 1.2s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+  .busy-note { color: var(--muted); font-size: 13.5px; margin-top: 10px; }
+
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; border: 1px solid var(--line-strong);
+    border-radius: 10px; padding: 8px 14px; color: var(--text); background: var(--raised); font-size: 14px; font-weight: 560; cursor: pointer; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
+  .btn small { font-weight: 400; opacity: .75; }
+  .btn svg { flex: none; }
+
+  .pw { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+  .pw input { padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 10px; min-width: 220px; background: var(--raised); }
+
+  .notes { margin-top: 22px; display: grid; gap: 14px; }
+  .notes h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; }
+  .notes ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+  .notes li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; padding: 9px 12px; border-radius: 10px; font-size: 14px; background: var(--panel); }
+  .notes li .ic { margin-top: 2px; }
+  .notes li.ok .ic { color: var(--ok); }
+  .notes li.info { color: var(--muted); } .notes li.info .ic { color: var(--faint); }
+  .notes li.warn { background: var(--warn-soft); } .notes li.warn .ic { color: var(--warn); }
+  .notes li.error { background: var(--err-soft); } .notes li.error .ic { color: var(--err); }
+  .links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .links a { font-size: 13px; font-weight: 560; color: var(--accent); text-decoration: none; background: var(--raised);
+    border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; }
+  .links a:hover { border-color: var(--accent); }
+
+  /* ---------- previews */
+  .pv { margin-top: 26px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 14px; }
+  .pv-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .pv-bar .label { font-size: 12px; font-weight: 600; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; margin-right: auto; }
+  .pages { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .pages button { border: 1px solid var(--line); background: var(--raised); border-radius: 8px; padding: 3px 10px; cursor: pointer; font-size: 13px; }
+  .pages button.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .stage { display: flex; justify-content: center; }
+  .cmp { position: relative; display: inline-block; max-width: 100%; border-radius: 8px; overflow: hidden; border: 1px solid var(--line);
+    background: repeating-conic-gradient(var(--checker) 0 25%, transparent 0 50%) 0 0 / 16px 16px; user-select: none; touch-action: none; }
+  .cmp img { display: block; max-width: 100%; max-height: 72vh; width: auto; height: auto; }
+  .cmp .after { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; clip-path: inset(0 0 0 var(--x, 50%)); }
+  .cmp .handle { position: absolute; top: 0; bottom: 0; left: var(--x, 50%); width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
+  .cmp .handle::after { content: "⟷"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 30px; height: 30px; border-radius: 50%;
+    background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-size: 15px; box-shadow: var(--shadow); }
+  .cmp .tagl, .cmp .tagr { position: absolute; top: 8px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: rgba(14,23,38,.72); color: #fff; pointer-events: none; }
+  .cmp .tagl { left: 8px; } .cmp .tagr { right: 8px; }
+  .cmp input[type=range] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; margin: 0; }
+  .sbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; }
+  .sbs figure { margin: 0; }
+  .sbs figcaption { font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+  .sbs img { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #fff; display: block; }
+
+  footer { color: var(--faint); font-size: 12.5px; margin-top: auto; }
+  footer a { color: inherit; }
+
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; }
+    .side { border-right: 0; border-bottom: 1px solid var(--line); }
+    .main { padding: 20px 16px 48px; }
+    .outs, .sbs { grid-template-columns: 1fr; }
+    .brand p { display: none; }
+    .top { padding: 10px 16px; gap: 8px; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="mark" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 14 2 2 4-4"/></svg>
+    </div>
+    <div>
+      <h1 data-t="title">PDF Fixer</h1>
+      <p data-t="tagline">Customer PDFs that open right in CorelDRAW</p>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <div class="setup">
+    <button class="tool" id="setup-btn" type="button" aria-expanded="false" aria-controls="setup-pop">
+      <span class="dot" id="setup-dot"></span><span data-t="setup">Setup</span>
+    </button>
+    <div class="pop" id="setup-pop" role="dialog" aria-label="Setup"></div>
+  </div>
+  <div class="seg" role="group" aria-label="Language">
+    <button type="button" data-lang="en">EN</button><button type="button" data-lang="gu">ગુજ</button>
+  </div>
+  <button class="tool" id="theme" type="button" aria-label="Switch light or dark">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+  </button>
+</header>
+
+<div class="app">
+  <aside class="side">
+    <div id="drop" tabindex="0" role="button" aria-label="Choose files">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
+      <strong data-t="drop">Drop files here</strong>
+      <span data-t="drop-sub">or click to choose · PDF, AI, EPS · up to 50 MB, 20 pages</span>
+      <input id="pick" type="file" multiple hidden accept=".pdf,.ai,.eps,.ps,application/pdf">
+    </div>
+
+    <div class="opts">
+      <label class="switch"><span><span data-t="opt-cdr">Also make a .cdr file</span><small data-t="opt-cdr-sub">CorelDRAW 2022/2023 (version 24)</small></span>
+        <input type="checkbox" id="opt-cdr"><span class="knob"></span></label>
+      <label class="switch"><span><span data-t="opt-cmyk">Convert colours to CMYK</span><small data-t="opt-cmyk-sub">For offset printing</small></span>
+        <input type="checkbox" id="opt-cmyk"><span class="knob"></span></label>
+    </div>
+
+    <div>
+      <div class="list-head"><span data-t="files">Files</span><button type="button" id="clear" hidden data-t="clear">Clear list</button></div>
+      <div id="list"><div class="empty-list" data-t="no-files">No files yet.</div></div>
+    </div>
+
+    <footer><span data-t="privacy">Runs on this computer only. Nothing is uploaded. Results are deleted after 24 hours.</span></footer>
+  </aside>
+
+  <main class="main" id="detail"></main>
+</div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+
+/* ---------------- language */
+const T = {
+  en: {
+    "title": "PDF Fixer", "tagline": "Customer PDFs that open right in CorelDRAW", "setup": "Setup",
+    "drop": "Drop files here", "drop-sub": "or click to choose · PDF, AI, EPS · up to 50 MB, 20 pages",
+    "opt-cdr": "Also make a .cdr file", "opt-cdr-sub": "CorelDRAW 2022/2023 (version 24)",
+    "opt-cmyk": "Convert colours to CMYK", "opt-cmyk-sub": "For offset printing",
+    "files": "Files", "clear": "Clear list", "no-files": "No files yet.",
+    "privacy": "Runs on this computer only. Nothing is uploaded. Results are deleted after 24 hours.",
+    "w-title": "Drop a customer file to start", "w-sub": "Every file gives you two PDFs. Each one is checked page by page against the original.",
+    "w-safe": "Always opens in CorelDRAW. Text becomes curves, and a page with transparency becomes one picture.",
+    "w-edit": "Text and shapes stay editable. Use it when you need to change the wording.",
+    "w-hint": "Missing fonts are named in the notes with a link to find them.",
+    "tag-safe": "Use first", "tag-edit": "To edit text",
+    "fixing": "Fixing…", "fixing-note": "Checking, repairing and comparing every page.", "fixed": "Fixed", "check": "Fixed · check notes",
+    "pw-needed": "Password needed", "not-fixed": "Not fixed", "again": "Fix again", "open-pw": "Open with password", "pw-ph": "PDF password",
+    "attention": "Needs your attention", "done": "What was done", "preview": "Preview", "compare": "Compare", "side": "Side by side",
+    "original": "Original", "safe": "Corel-safe", "editable": "Editable-text", "page": "Page", "pages": "pages",
+    "no-reach": "Could not reach the fixer. Is it still running?",
+    "s-ready": "Ready", "s-gs": "Ghostscript", "s-td": "TraceDraw (for .cdr)", "s-fonts": "Fonts folder", "s-missing": "Not found",
+    "s-fonts-help": "Put a missing font (.ttf/.otf) here, then press Fix again.",
+  },
+  gu: {
+    "title": "PDF સુધારક", "tagline": "ગ્રાહકની PDF જે CorelDRAW માં બરાબર ખૂલે", "setup": "સેટઅપ",
+    "drop": "ફાઇલો અહીં મૂકો", "drop-sub": "અથવા પસંદ કરવા ક્લિક કરો · PDF, AI, EPS · 50 MB, 20 પાના સુધી",
+    "opt-cdr": ".cdr ફાઇલ પણ બનાવો", "opt-cdr-sub": "CorelDRAW 2022/2023 (વર્ઝન 24)",
+    "opt-cmyk": "રંગોને CMYK માં બદલો", "opt-cmyk-sub": "ઓફસેટ છાપકામ માટે",
+    "files": "ફાઇલો", "clear": "યાદી સાફ કરો", "no-files": "હજુ કોઈ ફાઇલ નથી.",
+    "privacy": "ફક્ત આ કમ્પ્યુટર પર ચાલે છે. કશું અપલોડ થતું નથી. પરિણામો 24 કલાક પછી કાઢી નખાય છે.",
+    "w-title": "શરૂ કરવા ગ્રાહકની ફાઇલ મૂકો", "w-sub": "દરેક ફાઇલમાંથી બે PDF મળે છે. દરેક પાનું મૂળ સાથે સરખાવીને તપાસાય છે.",
+    "w-safe": "CorelDRAW માં હંમેશા ખૂલે છે. લખાણ કર્વ બની જાય છે, અને પારદર્શકતાવાળું પાનું એક ચિત્ર બને છે.",
+    "w-edit": "લખાણ અને આકારો બદલી શકાય તેવા રહે છે. શબ્દો બદલવા હોય ત્યારે વાપરો.",
+    "w-hint": "ખૂટતા ફોન્ટનું નામ નોંધમાં, શોધવાની લિંક સાથે બતાવાય છે.",
+    "tag-safe": "પહેલા આ વાપરો", "tag-edit": "લખાણ બદલવા",
+    "fixing": "સુધારી રહ્યા છીએ…", "fixing-note": "દરેક પાનું તપાસી, સુધારી અને સરખાવી રહ્યા છીએ.", "fixed": "સુધારાઈ ગઈ", "check": "સુધારાઈ · નોંધ જુઓ",
+    "pw-needed": "પાસવર્ડ જોઈએ", "not-fixed": "સુધારી શકાઈ નથી", "again": "ફરી સુધારો", "open-pw": "પાસવર્ડથી ખોલો", "pw-ph": "PDF પાસવર્ડ",
+    "attention": "ધ્યાન આપો", "done": "શું કર્યું", "preview": "પૂર્વદર્શન", "compare": "સરખામણી", "side": "બાજુ-બાજુમાં",
+    "original": "મૂળ", "safe": "Corel-safe", "editable": "Editable-text", "page": "પાનું", "pages": "પાના",
+    "no-reach": "સુધારક સુધી પહોંચી શકાયું નથી. શું તે હજુ ચાલુ છે?",
+    "s-ready": "તૈયાર", "s-gs": "Ghostscript", "s-td": "TraceDraw (.cdr માટે)", "s-fonts": "ફોન્ટ ફોલ્ડર", "s-missing": "મળ્યું નથી",
+    "s-fonts-help": "ખૂટતો ફોન્ટ (.ttf/.otf) અહીં મૂકો, પછી ‘ફરી સુધારો’ દબાવો.",
+  },
+};
+let lang = store.get("lang") === "gu" ? "gu" : "en";
+const t = k => T[lang][k] ?? T.en[k] ?? k;
+function applyLang() {
+  document.documentElement.lang = lang;
+  $$("[data-t]").forEach(el => { el.textContent = t(el.dataset.t); });
+  $$("[data-lang]").forEach(b => b.classList.toggle("on", b.dataset.lang === lang));
+  renderList(); renderDetail(); renderSetup();
+}
+$$("[data-lang]").forEach(b => b.addEventListener("click", () => { lang = b.dataset.lang; store.set("lang", lang); applyLang(); }));
+
+/* ---------------- theme */
+const sysDark = matchMedia("(prefers-color-scheme: dark)");
+function setTheme(v) { if (v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme; }
+setTheme(store.get("theme"));
+$("#theme").addEventListener("click", () => {
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : sysDark.matches;
+  const v = dark ? "light" : "dark"; setTheme(v); store.set("theme", v);
+});
+
+/* ---------------- setup status */
+let setup = null;
+async function loadSetup() {
+  try { setup = await (await fetch("/api/setup")).json(); } catch { setup = null; }
+  renderSetup();
+}
+function renderSetup() {
+  const dot = $("#setup-dot"), pop = $("#setup-pop");
+  if (!setup) { dot.className = "dot err"; pop.innerHTML = `<h3>${esc(t("setup"))}</h3><p>${esc(t("no-reach"))}</p>`; return; }
+  const gs = setup.ghostscript, td = setup.tracedraw_cli;
+  dot.className = "dot " + (!gs.version ? "err" : !td.version ? "warn" : "ok");
+  const row = (label, v, path) => `<div class="row"><span class="dot ${v ? "ok" : "err"}"></span><div><b>${esc(label)}</b>: ${esc(v || t("s-missing"))}<br><code>${esc(path)}</code></div></div>`;
+  pop.innerHTML = `<h3>${esc(t("setup"))} · prepfix ${esc(setup.prepfix)}</h3>
+    ${row(t("s-gs"), gs.version, gs.path)}${row(t("s-td"), td.version, td.path)}
+    <div class="row"><span class="dot"></span><div><b>${esc(t("s-fonts"))}</b><br><code>${esc(setup.fonts_folder)}</code><br>${esc(t("s-fonts-help"))}</div></div>`;
+}
+$("#setup-btn").addEventListener("click", e => {
+  e.stopPropagation();
+  const open = $("#setup-pop").classList.toggle("open");
+  $("#setup-btn").setAttribute("aria-expanded", open);
+});
+document.addEventListener("click", e => { if (!e.target.closest(".setup")) { $("#setup-pop").classList.remove("open"); $("#setup-btn").setAttribute("aria-expanded", "false"); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("#setup-pop").classList.remove("open"); });
+
+/* ---------------- jobs */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const size = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+const jobs = [];          // {id, file, password, busy, started, data, view: {page, mode, out}}
+let selected = null, seq = 0;
+
+const drop = $("#drop"), pick = $("#pick");
+drop.addEventListener("click", () => pick.click());
+drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick.click(); } });
+pick.addEventListener("change", () => { [...pick.files].forEach(add); pick.value = ""; });
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => [...e.dataTransfer.files].forEach(add));
+// Dropping anywhere on the window works too.
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => { e.preventDefault(); if (!e.target.closest("#drop")) [...e.dataTransfer.files].forEach(add); });
+$("#clear").addEventListener("click", () => {
+  for (let i = jobs.length - 1; i >= 0; i--) if (!jobs[i].busy) jobs.splice(i, 1);
+  if (!jobs.find(j => j.id === selected)) selected = jobs[0]?.id ?? null;
+  renderList(); renderDetail();
+});
+
+function add(file) {
+  const job = { id: ++seq, file, password: "", busy: false, data: null, view: { page: 0, mode: "compare", out: "safe" } };
+  jobs.unshift(job); selected = job.id; run(job);
+}
+
+async function run(job, password = job.password) {
+  job.password = password; job.busy = true; job.started = Date.now(); job.data = null;
+  renderList(); renderDetail();
+  try {
+    const res = await fetch("/api/fix", {
+      method: "POST", body: job.file,
+      headers: {
+        "X-Filename": encodeURIComponent(job.file.name),
+        "X-Password": encodeURIComponent(password),
+        "X-Cmyk": $("#opt-cmyk").checked ? "1" : "0",
+        "X-Cdr": $("#opt-cdr").checked ? "1" : "0",
+      },
+    });
+    job.data = await res.json();
+  } catch {
+    job.data = { status: "error", messages: [{ level: "error", text: t("no-reach") }] };
+  }
+  job.busy = false; job.view.page = 0;
+  renderList(); if (job.id === selected) renderDetail();
+}
+
+function chipFor(job) {
+  if (job.busy) return `<span class="chip busy"><span class="spinner"></span>${esc(t("fixing"))}</span>`;
+  const d = job.data || {};
+  if (d.status === "ok") return (d.messages || []).some(m => m.level === "warn")
+    ? `<span class="chip warn">${esc(t("check"))}</span>` : `<span class="chip ok">${esc(t("fixed"))}</span>`;
+  if (d.status === "needs_password" || d.status === "wrong_password") return `<span class="chip warn">${esc(t("pw-needed"))}</span>`;
+  return `<span class="chip err">${esc(t("not-fixed"))}</span>`;
+}
+
+function metaFor(job) {
+  const d = job.data || {};
+  return [size(job.file.size), d.pages ? `${d.pages} ${t(d.pages > 1 ? "pages" : "page").toLowerCase()}` : "",
+          d.seconds != null && !job.busy ? `${d.seconds} s` : ""].filter(Boolean).join(" · ");
+}
+
+function renderList() {
+  const list = $("#list");
+  $("#clear").hidden = !jobs.some(j => !j.busy);
+  if (!jobs.length) { list.innerHTML = `<div class="empty-list">${esc(t("no-files"))}</div>`; return; }
+  list.innerHTML = jobs.map(j => `<button type="button" class="item ${j.id === selected ? "on" : ""}" data-id="${j.id}" aria-current="${j.id === selected}">
+      <span class="nm" title="${esc(j.file.name)}">${esc(j.file.name)}</span>${chipFor(j)}<span class="mt">${esc(metaFor(j))}</span></button>`).join("");
+  $$(".item", list).forEach(b => b.addEventListener("click", () => { selected = +b.dataset.id; renderList(); renderDetail(); }));
+}
+
+const ICONS = {
+  ok: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>`,
+  info: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>`,
+  warn: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17v.01"/></svg>`,
+  error: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>`,
+};
+const DL = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>`;
+const AGAIN = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>`;
+
+function noteList(msgs) {
+  return `<ul>${msgs.map(m => `<li class="${esc(m.level)}"><span class="ic">${ICONS[m.level] || ICONS.info}</span><div>${esc(m.text)}${
+    (m.links || []).length ? `<div class="links">${m.links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>`).join("")}</div>` : ""
+  }</div></li>`).join("")}</ul>`;
+}
+
+function renderDetail() {
+  const box = $("#detail");
+  const job = jobs.find(j => j.id === selected);
+  if (!job) {
+    box.innerHTML = `<div class="welcome">
+      <h2>${esc(t("w-title"))}</h2><p>${esc(t("w-sub"))}</p>
+      <div class="outs">
+        <div class="out"><span class="tag">${esc(t("tag-safe"))}</span><b>name-corel-safe.pdf</b><p>${esc(t("w-safe"))}</p></div>
+        <div class="out"><span class="tag">${esc(t("tag-edit"))}</span><b>name-editable-text.pdf</b><p>${esc(t("w-edit"))}</p></div>
+      </div>
+      <p class="hint">${esc(t("w-hint"))}</p></div>`;
+    return;
+  }
+  const d = job.data || {};
+  const head = `<div class="d-head"><div><h2>${esc(job.file.name)}</h2><div class="meta">${esc(metaFor(job))}</div></div>${chipFor(job)}</div>`;
+  if (job.busy) {
+    box.innerHTML = `${head}<div class="bar"><i></i></div><p class="busy-note">${esc(t("fixing-note"))} <span id="elapsed"></span></p>`;
+    tick(job); return;
+  }
+  const msgs = d.messages || [];
+  const attention = msgs.filter(m => m.level === "warn" || m.level === "error");
+  const rest = msgs.filter(m => m.level !== "warn" && m.level !== "error");
+  const pw = d.status === "needs_password" || d.status === "wrong_password";
+  const dl = (d.files || []).map((f, i) => `<a class="btn ${i === 0 ? "primary" : ""}" href="/files/${d.job}/${encodeURIComponent(f.name)}" download>${DL}${esc(f.label)} <small>${size(f.size)}</small></a>`).join("");
+  const again = d.status === "ok" || d.status === "error" ? `<button type="button" class="btn again">${AGAIN}${esc(t("again"))}</button>` : "";
+  box.innerHTML = `${head}
+    ${pw ? `<form class="pw"><input type="password" placeholder="${esc(t("pw-ph"))}" autocomplete="off" required aria-label="${esc(t("pw-ph"))}"><button class="btn primary" type="submit">${esc(t("open-pw"))}</button></form>` : ""}
+    ${dl || again ? `<div class="actions">${dl}${again}</div>` : ""}
+    <div class="notes">
+      ${attention.length ? `<section><h3>${esc(t("attention"))}</h3>${noteList(attention)}</section>` : ""}
+      ${rest.length ? `<section><h3>${esc(t("done"))}</h3>${noteList(rest)}</section>` : ""}
+    </div>
+    ${d.previews && d.previews.length ? `<section class="pv" aria-label="${esc(t("preview"))}"></section>` : ""}`;
+  const againBtn = $(".again", box);
+  if (againBtn) againBtn.addEventListener("click", () => run(job));
+  const form = $(".pw", box);
+  if (form) { $("input", form).focus(); form.addEventListener("submit", e => { e.preventDefault(); run(job, $("input", form).value); }); }
+  if (d.previews && d.previews.length) renderPreview($(".pv", box), job);
+}
+
+function tick(job) {
+  const el = $("#elapsed");
+  if (!el || !job.busy || job.id !== selected) return;
+  el.textContent = `· ${Math.round((Date.now() - job.started) / 1000)} s`;
+  setTimeout(() => tick(job), 500);
+}
+
+function renderPreview(box, job) {
+  const d = job.data, v = job.view, p = d.previews[v.page], u = rel => `/files/${d.job}/${rel}`;
+  const pages = d.previews.length > 1 ? `<div class="pages">${d.previews.map((q, i) =>
+    `<button type="button" class="${i === v.page ? "on" : ""}" data-i="${i}">${esc(t("page"))} ${q.page}</button>`).join("")}</div>` : "";
+  const seg = (name, items, cur) => `<div class="seg" role="group">${items.map(([k, label]) =>
+    `<button type="button" data-${name}="${k}" class="${k === cur ? "on" : ""}">${esc(label)}</button>`).join("")}</div>`;
+  const bar = `<div class="pv-bar"><span class="label">${esc(t("preview"))}</span>
+    ${v.mode === "compare" ? seg("out", [["safe", t("safe")], ["editable", t("editable")]], v.out) : ""}
+    ${seg("mode", [["compare", t("compare")], ["side", t("side")]], v.mode)}</div>`;
+  const outName = v.out === "safe" ? t("safe") : t("editable");
+  const stage = v.mode === "compare"
+    ? `<div class="stage"><div class="cmp" style="--x:50%">
+        <img src="${u(p.original)}" alt="${esc(t("original"))} ${p.page}" draggable="false">
+        <img class="after" src="${u(p[v.out])}" alt="${esc(outName)} ${p.page}" draggable="false">
+        <span class="handle"></span><span class="tagl">${esc(t("original"))}</span><span class="tagr">${esc(outName)}</span>
+        <input type="range" min="0" max="100" value="50" aria-label="${esc(t("compare"))}"></div></div>`
+    : `<div class="sbs">${[["original", t("original")], ["safe", t("safe")], ["editable", t("editable")]].map(([k, label]) =>
+        `<figure><figcaption>${esc(label)}</figcaption><img loading="lazy" src="${u(p[k])}" alt="${esc(label)} ${p.page}"></figure>`).join("")}</div>`;
+  box.innerHTML = bar + pages + stage;
+  $$("[data-i]", box).forEach(b => b.addEventListener("click", () => { v.page = +b.dataset.i; renderPreview(box, job); }));
+  $$("[data-mode]", box).forEach(b => b.addEventListener("click", () => { v.mode = b.dataset.mode; renderPreview(box, job); }));
+  $$("[data-out]", box).forEach(b => b.addEventListener("click", () => { v.out = b.dataset.out; renderPreview(box, job); }));
+  const range = $("input[type=range]", box);
+  if (range) range.addEventListener("input", () => $(".cmp", box).style.setProperty("--x", range.value + "%"));
+}
+
+applyLang();
+loadSetup();
+</script>
+</body>
+</html>

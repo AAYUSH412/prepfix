@@ -1,0 +1,27 @@
+[project]
+name = "prepfix"
+version = "0.1.0"
+description = "Fix customer PDFs so CorelDRAW opens them: flatten transparency, text to curves, missing fonts, CDR output."
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.11"
+dependencies = [
+    "pikepdf>=9",
+    "pypdfium2>=4",
+    "pillow>=10",
+]
+
+[project.optional-dependencies]
+mcp = ["mcp>=2.3"]
+
+[project.scripts]
+prepfix = "prepfix.cli:main"
+prepfix-mcp = "prepfix.mcp_server:main"
+prepfix-web = "prepfix.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["prepfix"]

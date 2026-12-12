@@ -1,0 +1,119 @@
+# prepfix
+
+Customer PDFs that won't open right in **CorelDRAW**? Drop them in. The fixer repairs each file and gives you two PDFs that CorelDRAW opens, plus an optional `.cdr`. Every page is checked against the original.
+
+It runs **on your own computer**. Nothing is uploaded.
+
+Built for print designers who receive customer files, including Gujarati wedding cards. It is free for anyone to use and change (AGPL-3.0).
+
+| You get | What it is |
+|---|---|
+| `name-corel-safe.pdf` | PDF 1.3. Always opens in CorelDRAW. Text becomes curves, and a page with transparency becomes one picture. **Use this first.** |
+| `name-editable-text.pdf` | PDF 1.4. Text and shapes stay editable. Use it to change wording. |
+| `name.cdr` (optional) | A CorelDRAW file, version 24 (CorelDRAW 2022/2023), made with [TraceDraw](https://github.com/tracedraw/tracedraw). |
+
+## What it fixes
+
+- **Transparency, soft masks and blend modes** (black boxes, missing objects): flattened in the corel-safe file.
+- **Fonts not inside the PDF.** It names the font and links to [gujaratifontstyle.com](https://gujaratifontstyle.com) to find it. Put the font in `fonts/` and fix again. It never packs a wrong look-alike font under the real name.
+- **Letters that come out empty in CorelDRAW** (unclosed outlines): closed so they fill.
+- **Locked files:**
+  - a permissions-only password is removed;
+  - an open password is asked for.
+- **Damaged structure** (broken xref): rebuilt.
+- **Half-downloaded files:** detected, with a message to ask the customer to send the file again.
+- **Pages over 200 inches:** scaled down, and the scale is reported.
+- **Huge images:** down-sampled to 300 dpi.
+- **Illustrator's private data:** removed.
+- **AI and EPS files:** converted first.
+- **Images saved with a `.pdf` name** (WebP, PNG, JPEG): detected, and a PNG copy is given.
+
+## Install
+
+You need **Python 3.11+**, **[uv](https://docs.astral.sh/uv/)** and **Ghostscript**:
+
+| | Ghostscript |
+|---|---|
+| Mac | `brew install ghostscript` |
+| Windows | Install from [ghostscript.com](https://ghostscript.com/releases/gsdnld.html) (`gswin64c` must be on PATH, or set `PREPFIX_GS`) |
+| Linux | `sudo apt install ghostscript` |
+
+Then:
+
+```sh
+git clone https://github.com/AAYUSH412/prepfix.git
+cd prepfix
+./run.sh               # Mac/Linux: sets up Python and opens http://127.0.0.1:8765
+```
+
+On Windows, or without `run.sh`: `uv run prepfix-web`.
+
+**For `.cdr` output**, build `tracedraw-cli` ([TraceDraw](https://github.com/tracedraw/tracedraw), version 0.60.1 or newer) and put it in `bin/` or on your PATH, or set `TRACEDRAW_CLI`:
+
+```sh
+git clone https://github.com/tracedraw/tracedraw.git tracedraw-src
+cd tracedraw-src && git checkout v0.60.1 && cargo build --release -p tracedraw-cli
+# copy target/release/tracedraw-cli(.exe) into prepfix/bin/
+```
+
+Check everything with `uv run prepfix --doctor`.
+
+## Three ways to use it
+
+**1. The web page.** `./run.sh` opens it in your browser. You can:
+- drop files on it;
+- switch the `.cdr` and CMYK options on or off;
+- download the results;
+- compare before and after with a slider.
+
+It works in English and Gujarati, in light and dark mode.
+
+**2. The command line**, for scripts:
+
+```sh
+uv run prepfix card.pdf                 # writes the results next to card.pdf
+uv run prepfix *.pdf --cdr -o fixed/    # many files, with .cdr, into fixed/
+uv run prepfix card.pdf --json          # one JSON object per file
+uv run prepfix locked.pdf --password 1234
+```
+
+Exit codes:
+- `0`: every file was fixed;
+- `1`: at least one file was not;
+- `2`: bad usage, or Ghostscript is missing.
+
+**3. AI agents (MCP).** The `prepfix-mcp` server gives agents two tools:
+- `fix_pdf` (path, out_dir, cdr, cmyk, password);
+- `check_setup`.
+
+For Claude Code:
+
+```sh
+claude mcp add prepfix -- uv run --directory /full/path/to/prepfix --extra mcp prepfix-mcp
+```
+
+## Settings
+
+| Variable | Default | What it does |
+|---|---|---|
+| `PREPFIX_GS` | `gs` / `gswin64c` on PATH | Ghostscript program |
+| `TRACEDRAW_CLI` | `bin/`, a `tracedraw*/target/release/` build, PATH, or the Mac app | TraceDraw for `.cdr` |
+| `PREPFIX_CDR_VERSION` | `24` | CDR version (CorelDRAW 2022/2023) |
+| `PREPFIX_FONTS` | `fonts/` (or `~/.prepfix/fonts`) | Extra fonts folder |
+| `PREPFIX_HOME` | this folder (or `~/.prepfix`) | Where `fonts/` and `work/` live |
+| `PORT` | `8765` | Web page port (it only listens on 127.0.0.1) |
+
+## Tests
+
+```sh
+uv run --with pymupdf --with pillow testset/make_testset.py testset/pdfs   # build the test PDFs once
+uv run testset/run_tests.py                                                # every check must PASS
+```
+
+The test files are synthetic. Each one reproduces a real CorelDRAW failure. No customer files are in this repository, and none should ever be added.
+
+## License
+
+**AGPL-3.0-or-later** (see `LICENSE`). It's AGPL because the fixer works with Ghostscript, which is AGPL. See `THIRD_PARTY.md` for the other parts and their licenses.
+
+Two bugs found while building this were reported to TraceDraw and fixed in 0.60.1: [#5887](https://github.com/tracedraw/tracedraw/issues/5887) and [#5890](https://github.com/tracedraw/tracedraw/issues/5890).
