@@ -101,6 +101,22 @@ fn may_quit(app: &AppHandle) -> bool {
     false
 }
 
+/// macOS: Tauri's standard menu, but with our own Quit item. The standard one tells macOS
+/// to end the app straight away, so ⌘Q never reached the "not saved" question.
+#[cfg(target_os = "macos")]
+fn app_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem, MenuItemKind};
+    let menu = Menu::default(app)?;
+    if let Some(MenuItemKind::Submenu(app_sub)) = menu.items()?.into_iter().next() {
+        if let Some(standard_quit) = app_sub.items()?.pop() {
+            app_sub.remove(&standard_quit)?;
+        }
+        let name = app.package_info().name.clone();
+        app_sub.append(&MenuItem::with_id(app, "quit", format!("Quit {name}"), true, Some("CmdOrCtrl+Q"))?)?;
+    }
+    Ok(menu)
+}
+
 /// Pages the window may show: the local loading page and our own server, nothing else.
 fn is_ours(url: &Url) -> bool {
     match url.scheme() {
@@ -371,6 +387,11 @@ fn main() {
             open_path,
             set_unsaved
         ])
+        .on_menu_event(|app, event| {
+            if event.id() == "quit" && may_quit(app) {
+                app.exit(0);
+            }
+        })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if !may_quit(window.app_handle()) {
@@ -379,6 +400,8 @@ fn main() {
             }
         })
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            app.set_menu(app_menu(app.handle())?)?;
             let handle = app.handle().clone();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("prepfix")
