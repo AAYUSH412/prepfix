@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Build the prepfix desktop app for Apple Silicon Macs: desktop/src-tauri/target/release/bundle/
 #
-# Needs: uv, Rust, the Tauri CLI (cargo install tauri-cli --version "^2" --locked),
-# Xcode command line tools, and a tracedraw-cli 0.60.1+ build (see README) or TRACEDRAW_CLI.
-# Ghostscript is built here from Artifex's source release with its own bundled libraries,
-# so the app needs nothing from Homebrew.
+# Needs: uv, Rust, the Tauri CLI (cargo install tauri-cli --version "^2" --locked) and the
+# Xcode command line tools. Ghostscript is built here from Artifex's source release with its
+# own bundled libraries, and tracedraw-cli comes from TraceDraw's official release, so the
+# app needs nothing from Homebrew. Both downloads are checked against pinned checksums.
+# Windows: desktop/build-win.ps1 (run by .github/workflows/desktop-windows.yml).
 set -euo pipefail
 
 GS_VERSION="10.08.1"
 GS_TAG="gs10081"
+TD_VERSION="0.60.2"
+TD_MAC_SHA256="b0b79104512b1b38d3dbd105321e8952f331b610c1dbeacd765bb051da6c03d0"   # tracedraw-0.60.2-macos-arm64.dmg
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DESK="$ROOT/desktop"
 DEPS="$ROOT/build-deps"
@@ -48,15 +51,29 @@ if otool -L "$GS_PREFIX/bin/gs" | tail -n +2 | grep -v -E '^\s*/usr/lib/|^\s*/Sy
 fi
 
 # ---------------------------------------------------------------- 2. tracedraw-cli
+# From TraceDraw's official release (Apache-2.0); its tracedraw-cli uses only macOS's own
+# libraries. Set TRACEDRAW_CLI (and TRACEDRAW_VERSION) to bundle your own build instead.
 TD="${TRACEDRAW_CLI:-}"
 if [ -z "$TD" ]; then
-  TD="$(ls -t "$ROOT"/bin/tracedraw-cli "$ROOT"/tracedraw*/target/release/tracedraw-cli 2>/dev/null | head -1 || true)"
+  TD="$DEPS/tracedraw-$TD_VERSION-macos-arm64/tracedraw-cli"
+  if [ ! -x "$TD" ]; then
+    echo "== Downloading TraceDraw $TD_VERSION"
+    mkdir -p "$DEPS/src" "$(dirname "$TD")"
+    DMG="$DEPS/src/tracedraw-$TD_VERSION-macos-arm64.dmg"
+    curl -fL -o "$DMG" \
+      "https://github.com/tracedraw/tracedraw/releases/download/v$TD_VERSION/tracedraw-$TD_VERSION-macos-arm64.dmg"
+    echo "$TD_MAC_SHA256  $DMG" | shasum -a 256 -c -
+    MNT="$(mktemp -d)"
+    hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$DMG" >/dev/null
+    cp "$MNT/TraceDraw.app/Contents/MacOS/tracedraw-cli" "$TD"
+    hdiutil detach "$MNT" >/dev/null
+  fi
+else
+  TD_VERSION="${TRACEDRAW_VERSION:-}"
 fi
-[ -x "$TD" ] || { echo "tracedraw-cli not found. Build it (see README) or set TRACEDRAW_CLI."; exit 1; }
-TD_VERSION=""
-CARGO_TOML="$(cd "$(dirname "$TD")/../.." && pwd)/Cargo.toml"
-if [ -f "$CARGO_TOML" ]; then
-  TD_VERSION="$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$CARGO_TOML" | head -1)"
+[ -x "$TD" ] || { echo "tracedraw-cli not found: $TD"; exit 1; }
+if otool -L "$TD" | tail -n +2 | grep -v -E '^\s*/usr/lib/|^\s*/System/' ; then
+  echo "tracedraw-cli links to libraries outside macOS (above). Stop."; exit 1
 fi
 
 # ---------------------------------------------------------------- 3. the server (PyInstaller)

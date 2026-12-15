@@ -3,7 +3,8 @@
 The same fixer as the web page, in its own window. Nothing to install besides the app:
 Ghostscript, TraceDraw (`.cdr`) and Python are packed inside it.
 
-Status: **macOS on Apple Silicon** (M1 and newer). Windows comes next.
+Status: **macOS on Apple Silicon** (M1 and newer) and **64-bit Windows 10/11** (Intel/AMD; not
+ARM, not Windows 7). The Windows build is new and is being tested on a real PC.
 
 ## Install (Mac)
 
@@ -14,6 +15,18 @@ Status: **macOS on Apple Silicon** (M1 and newer). Windows comes next.
 
    Or, in Terminal, once: `xattr -dr com.apple.quarantine /Applications/prepfix.app`
 3. After that it opens normally.
+
+## Install (Windows)
+
+1. Run `prepfix_<version>_x64-setup.exe`. It installs for your Windows user only, so it asks for
+   no administrator password.
+2. The installer is not signed with a paid certificate, so Windows SmartScreen may show
+   **"Windows protected your PC"**. Click **More info**, then **Run anyway**. (On some office PCs
+   an administrator has hidden that button; then they must allow it.)
+3. Windows 10 and 11 normally have Microsoft's WebView2 already. If a PC doesn't, the installer
+   downloads it (needs internet once).
+
+Remove it from **Settings → Apps** like any other program.
 
 ## Using it
 
@@ -27,7 +40,7 @@ Status: **macOS on Apple Silicon** (M1 and newer). Windows comes next.
   Files are never overwritten: a second copy is saved as `name (2).pdf`.
 - **Open in CorelDRAW** saves the `.cdr` (or the PDF when there is no `.cdr`)
   and opens it with the program this computer uses for that file type.
-- **Show in Finder** shows the saved file.
+- **Show in Finder** (Windows: **Show in folder**) shows the saved file.
 - **What was done** lists every step; click it to expand. Warnings stay visible above it.
 - **×** closes a file and deletes its working copies at once.
 - Missing fonts: put the `.ttf` in `~/.prepfix/fonts` (or install it), then **Fix again**.
@@ -42,7 +55,9 @@ Status: **macOS on Apple Silicon** (M1 and newer). Windows comes next.
 | Files you saved | Downloads, or the folder you chose | Never. They are yours |
 | Fonts, chosen save folder | `~/.prepfix/fonts`, `~/.prepfix/desktop.json` | Never |
 
-If fixed files are not saved yet when you quit, the app asks first: "Quit anyway" or "Cancel".
+If fixed files are not saved yet when you quit (⌘Q, the menu, or closing the window), the app asks
+first: "Quit anyway" or "Cancel". On a Mac, **Quit** from the Dock icon's menu closes without
+asking (Tauri can't catch it yet); the working copies are still deleted.
 
 ## How it is built
 
@@ -53,6 +68,9 @@ prepfix.app
     ├── server/prepfix-server             prepfix's web server, frozen with PyInstaller (one folder)
     └── bin/gs, bin/tracedraw-cli         Ghostscript and TraceDraw
 ```
+
+On Windows the same layout sits in the install folder, with `prepfix-server.exe`,
+`gswin64c.exe` + `gsdll64.dll` and `tracedraw-cli.exe`.
 
 On start the window shows a local "Starting…" page and runs `prepfix-server` with
 `PORT=0` (it takes 48765–48767 if free, else any port) and a random token. When the server prints
@@ -66,24 +84,28 @@ its address, the window opens `http://127.0.0.1:<port>/?t=<token>`.
   permissions and `main.rs` grants exactly them to that one address at run time.
 - **The server stops with the app.** It is killed on quit, and it also exits by itself when its stdin
   pipe closes, so a crashed app doesn't leave it running.
-- **Ghostscript** is built from Artifex's source release with its own bundled libraries and no
-  Homebrew (`otool -L` must show only `/usr/lib` and `/System`). Its resource files are compiled
-  into the one binary.
+- **Ghostscript** 10.08.1. Mac: built from Artifex's source release with its own bundled
+  libraries and no Homebrew (`otool -L` must show only `/usr/lib` and `/System`); its resource
+  files are compiled into the one binary. Windows: Artifex's official 64-bit release, unpacked
+  (not installed) during the build.
+- **TraceDraw** 0.60.2: `tracedraw-cli` from TraceDraw's official release for each system. It
+  uses only the system's own libraries.
+- Every download in the build scripts is checked against a pinned checksum.
 - **Fonts** are found by reading the font files' names (`prepfix/fonts.py`), not with fontconfig,
   so it works the same on any Mac or PC.
 
 ## Build it yourself (Mac, Apple Silicon)
 
-You need: Xcode command line tools, [uv](https://docs.astral.sh/uv/), Rust, the Tauri CLI
-(`cargo install tauri-cli --version "^2" --locked`), and `tracedraw-cli` 0.60.1+ built as in the
-main README (in `bin/`, a `tracedraw*/target/release/` folder, or `TRACEDRAW_CLI`).
+You need: Xcode command line tools, [uv](https://docs.astral.sh/uv/), Rust and the Tauri CLI
+(`cargo install tauri-cli --version "^2" --locked`). To bundle your own TraceDraw build instead
+of the official one, set `TRACEDRAW_CLI` (and `TRACEDRAW_VERSION`).
 
 ```sh
 ./desktop/build-mac.sh
 ```
 
 The script:
-1. builds Ghostscript once into `build-deps/` (about 3 minutes);
+1. builds Ghostscript once into `build-deps/` (about 3 minutes) and downloads `tracedraw-cli`;
 2. freezes the server with PyInstaller;
 3. puts the server, `gs` and `tracedraw-cli` into `desktop/build/payload/`;
 4. runs `desktop/smoke_test.py`, which starts the frozen server the way the app does, with a bare PATH.
@@ -93,6 +115,17 @@ The script:
 
 The result is in `desktop/src-tauri/target/release/bundle/` (`macos/prepfix.app`, `dmg/*.dmg`).
 The app is ad-hoc signed (`signingIdentity: "-"`), not notarized.
+
+## Build it (Windows)
+
+On GitHub: **Actions → Desktop app (Windows) → Run workflow**. It runs only when started by hand.
+When it finishes, the installer is on the run's page under **Artifacts** (`prepfix-windows-x64`,
+kept 14 days). Nothing is published.
+
+The workflow runs `desktop/build-win.ps1`, which you can also run on a Windows PC with uv, Rust,
+the Tauri CLI and 7-Zip (`pwsh desktop\build-win.ps1`). The steps are the same as on the Mac.
+Ghostscript and TraceDraw are downloaded and checked, test file 01 is made with
+`testset/make_testset.py`, and the smoke test runs before `cargo tauri build --bundles nsis`.
 
 To check the native actions without clicking: `PREPFIX_DIAG=1 prepfix.app/Contents/MacOS/prepfix-desktop`.
 The page then calls one command and logs the answer as a `/diag?...` line in `desktop.log` in the session folder (`$TMPDIR/prepfix/session-*/`).

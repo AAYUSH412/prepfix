@@ -42,6 +42,8 @@ assert setup["ghostscript"]["version"], "bundled Ghostscript does not run"
 assert setup["tracedraw_cli"]["version"], "bundled tracedraw-cli does not run"
 assert setup.get("desktop"), "desktop mode is off"
 
+if not sample.exists() and os.environ.get("CI"):
+    sys.exit(f"FAIL: {sample.name} is missing (make it with testset/make_testset.py)")
 if sample.exists():
     req = urllib.request.Request(f"{base}/api/fix", data=sample.read_bytes(), method="POST",
                                  headers={"X-Filename": sample.name, "X-Cdr": "1"})

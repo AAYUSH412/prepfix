@@ -29,13 +29,16 @@ Need to change the wording? Turn on **Keep text editable** (`--editable`). You t
 - **AI and EPS files:** converted first.
 - **Images saved with a `.pdf` name** (WebP, PNG, JPEG): detected, and a PNG copy is given.
 
-## Desktop app (Mac)
+## Desktop app (Mac and Windows)
 
 The easiest way: one app with everything inside (Ghostscript, TraceDraw, Python). Results save to
 Downloads (or a folder you pick), and **Open in CorelDRAW** opens the `.cdr` directly.
 
-Apple Silicon Macs for now; Windows is next. It isn't signed with a paid Apple certificate, so
-the first time macOS asks you to allow it (**System Settings → Privacy & Security → Open Anyway**).
+For Apple Silicon Macs and 64-bit Windows 10/11 (the Windows build is new). It isn't signed with a
+paid certificate, so the first time you allow it once:
+- **Mac:** System Settings → Privacy & Security → **Open Anyway**;
+- **Windows:** "Windows protected your PC" → **More info** → **Run anyway**.
+
 See [desktop/README.md](desktop/README.md) for install steps and how to build it.
 
 ## Install (from source)
@@ -58,11 +61,13 @@ cd prepfix
 
 On Windows, or without `run.sh`: `uv run prepfix-web`.
 
-**For `.cdr` output**, build `tracedraw-cli` ([TraceDraw](https://github.com/tracedraw/tracedraw), version 0.60.1 or newer) and put it in `bin/` or on your PATH, or set `TRACEDRAW_CLI`:
+**For `.cdr` output** you need `tracedraw-cli` ([TraceDraw](https://github.com/tracedraw/tracedraw), version 0.60.1 or newer; the app bundles 0.60.2). Put it in `bin/` or on your PATH, or set `TRACEDRAW_CLI`. Either:
+- take it from TraceDraw's [official release](https://github.com/tracedraw/tracedraw/releases) (Windows: the portable zip; Mac: `TraceDraw.app/Contents/MacOS/tracedraw-cli`); or
+- build it:
 
 ```sh
 git clone https://github.com/tracedraw/tracedraw.git tracedraw-src
-cd tracedraw-src && git checkout v0.60.1 && cargo build --release -p tracedraw-cli
+cd tracedraw-src && git checkout v0.60.2 && cargo build --release -p tracedraw-cli
 # copy target/release/tracedraw-cli(.exe) into prepfix/bin/
 ```
 
