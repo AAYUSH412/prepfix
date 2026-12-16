@@ -42,6 +42,9 @@ assert setup["ghostscript"]["version"], "bundled Ghostscript does not run"
 assert setup["tracedraw_cli"]["version"], "bundled tracedraw-cli does not run"
 assert setup.get("desktop"), "desktop mode is off"
 label = td.with_name("tracedraw-cli.version")
+if not label.exists() and os.environ.get("CI"):
+    print("bin:", sorted(p.name for p in td.parent.iterdir()))
+    sys.exit(f"FAIL: {label} is missing (the build writes it)")
 if label.exists():
     want = f"TraceDraw {label.read_text().strip()}"
     if setup["tracedraw_cli"]["version"] != want:

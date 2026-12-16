@@ -86,7 +86,8 @@ Copy-Item -Recurse "$Build\pyi\prepfix-server" "$Payload\server"
 # The smoke test below runs it with no GS_LIB and no install, as a customer's PC would.
 Copy-Item "$GsDir\bin\gswin64c.exe", "$GsDir\bin\gsdll64.dll" "$Payload\bin\"
 Copy-Item "$TdDir\tracedraw-cli.exe" "$Payload\bin\"
-Set-Content -NoNewline "$Payload\bin\tracedraw-cli.version" $TD_VERSION
+[System.IO.File]::WriteAllText("$Payload\bin\tracedraw-cli.version", $TD_VERSION)
+Get-ChildItem "$Payload\bin" | ForEach-Object { "  bin\{0}  {1:N0} bytes" -f $_.Name, $_.Length }
 
 # Smoke test: the frozen server, with the bundled gs, fixes a file before we package it.
 if (-not (Test-Path "$Root\testset\pdfs\01-control-normal.pdf")) {
