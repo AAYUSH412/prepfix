@@ -5,7 +5,7 @@
 # Xcode command line tools. Ghostscript is built here from Artifex's source release with its
 # own bundled libraries, and tracedraw-cli comes from TraceDraw's official release, so the
 # app needs nothing from Homebrew. Both downloads are checked against pinned checksums.
-# Windows: desktop/build-win.ps1 (run by .github/workflows/desktop-windows.yml).
+# Windows: desktop/build-win.ps1 (run by .github/workflows/desktop.yml).
 set -euo pipefail
 
 GS_VERSION="10.08.1"
@@ -99,6 +99,10 @@ cp "$TD" "$PAYLOAD/bin/tracedraw-cli"
 chmod +x "$PAYLOAD/bin/gs" "$PAYLOAD/bin/tracedraw-cli" "$PAYLOAD/server/prepfix-server"
 
 # Smoke test: the frozen server, with the bundled gs, fixes a file before we package it.
+if [ ! -f "$ROOT/testset/pdfs/01-control-normal.pdf" ]; then
+  echo "== Making the test files"
+  uv run --no-project --with pymupdf --with pillow python "$ROOT/testset/make_testset.py" "$ROOT/testset/pdfs" > /dev/null
+fi
 echo "== Smoke test"
 "$ROOT/.venv/bin/python" "$DESK/smoke_test.py" "$PAYLOAD"
 

@@ -2,7 +2,7 @@
 #
 #   pwsh desktop\build-win.ps1
 #
-# Runs on GitHub Actions (.github/workflows/desktop-windows.yml) or on any Windows PC with
+# Runs on GitHub Actions (.github/workflows/desktop.yml) or on any Windows PC with
 # uv, Rust, the Tauri CLI (cargo install tauri-cli --version "^2" --locked) and 7-Zip.
 # Ghostscript comes from Artifex's official Windows release and tracedraw-cli from TraceDraw's,
 # both checked against pinned checksums. Nothing is installed on the build machine: the

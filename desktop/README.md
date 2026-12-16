@@ -116,13 +116,18 @@ The script:
 The result is in `desktop/src-tauri/target/release/bundle/` (`macos/prepfix.app`, `dmg/*.dmg`).
 The app is ad-hoc signed (`signingIdentity: "-"`), not notarized.
 
+## Build both on GitHub (Mac and Windows)
+
+**Actions → Desktop app → Run workflow** builds the Mac `.dmg` and the Windows setup `.exe` on
+GitHub's machines. It runs only when started by hand. Each job also runs `testset/run_tests.py`
+with the exact Ghostscript and TraceDraw its app bundles (03 and 04c are skipped there: the real
+card isn't in the repo and the paid Gujarati font isn't installed). The results are on the run's
+page under **Artifacts** (`prepfix-macos-arm64`, `prepfix-windows-x64`, kept 14 days). Nothing is
+published by the workflow; releases are made from these files.
+
 ## Build it (Windows)
 
-On GitHub: **Actions → Desktop app (Windows) → Run workflow**. It runs only when started by hand.
-When it finishes, the installer is on the run's page under **Artifacts** (`prepfix-windows-x64`,
-kept 14 days). Nothing is published.
-
-The workflow runs `desktop/build-win.ps1`, which you can also run on a Windows PC with uv, Rust,
+The Windows job runs `desktop/build-win.ps1`, which you can also run on a Windows PC with uv, Rust,
 the Tauri CLI and 7-Zip (`pwsh desktop\build-win.ps1`). The steps are the same as on the Mac.
 Ghostscript and TraceDraw are downloaded and checked, test file 01 is made with
 `testset/make_testset.py`, and the smoke test runs before `cargo tauri build --bundles nsis`.

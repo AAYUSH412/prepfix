@@ -41,6 +41,13 @@ print("ghostscript:", setup["ghostscript"]["version"], "| tracedraw:", setup["tr
 assert setup["ghostscript"]["version"], "bundled Ghostscript does not run"
 assert setup["tracedraw_cli"]["version"], "bundled tracedraw-cli does not run"
 assert setup.get("desktop"), "desktop mode is off"
+label = td.with_name("tracedraw-cli.version")
+if label.exists():
+    want = f"TraceDraw {label.read_text().strip()}"
+    if setup["tracedraw_cli"]["version"] != want:
+        print("bin:", sorted(p.name for p in td.parent.iterdir()),
+              "| setup path:", setup["tracedraw_cli"].get("path"))
+        sys.exit(f"FAIL: Setup shows {setup['tracedraw_cli']['version']!r}, expected {want!r}")
 
 if not sample.exists() and os.environ.get("CI"):
     sys.exit(f"FAIL: {sample.name} is missing (make it with testset/make_testset.py)")

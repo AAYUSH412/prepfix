@@ -90,6 +90,11 @@ def main():
         if src is None:
             print(f"SKIP {key} (no test file; see testset/make_testset.py)\n")
             continue
+        if key == "04c" and "shreegujotf0768" not in fixer.installed_fonts():
+            # Needs SHREE7.TTF (SHREE_GUJ_OTF_0768) installed or in the fonts folder; a
+            # build machine doesn't have it.
+            print(f"SKIP {key} (font SHREE_GUJ_OTF_0768 is not installed here)\n")
+            continue
         wd = OUT / key
         if wd.exists():
             shutil.rmtree(wd)

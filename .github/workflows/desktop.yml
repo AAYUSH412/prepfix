@@ -1,0 +1,83 @@
+# Builds the desktop app for Mac (Apple Silicon .dmg) and Windows (x64 setup .exe), and runs the
+# test set with the exact Ghostscript and TraceDraw each app bundles. Runs only when started by
+# hand: Actions > "Desktop app" > Run workflow. The results are attached to the run as downloads
+# (kept 14 days); nothing is published. A release is made from them separately.
+name: Desktop app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Tauri CLI
+        run: |
+          if (-not (Get-Command cargo-tauri -ErrorAction SilentlyContinue)) {
+            cargo install tauri-cli --version "^2" --locked
+          }
+          cargo tauri --version
+      - name: Ghostscript and TraceDraw downloads (cached)
+        uses: actions/cache@v4
+        with:
+          path: build-deps/src
+          key: deps-win-${{ hashFiles('desktop/build-win.ps1') }}
+      - name: Build
+        run: ./desktop/build-win.ps1
+      - name: Test set (with the bundled Ghostscript and TraceDraw)
+        env:
+          PREPFIX_GS: ${{ github.workspace }}\desktop\build\payload\bin\gswin64c.exe
+          TRACEDRAW_CLI: ${{ github.workspace }}\desktop\build\payload\bin\tracedraw-cli.exe
+        run: .venv\Scripts\python.exe testset\run_tests.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prepfix-windows-x64
+          path: desktop/src-tauri/target/release/bundle/nsis/*.exe
+          retention-days: 14
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-latest          # Apple Silicon (arm64)
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Tauri CLI
+        run: |
+          command -v cargo-tauri >/dev/null || cargo install tauri-cli --version "^2" --locked
+          cargo tauri --version
+      - name: Ghostscript build and TraceDraw download (cached)
+        uses: actions/cache@v4
+        with:
+          path: build-deps
+          key: deps-mac-${{ hashFiles('desktop/build-mac.sh') }}
+      - name: Build
+        run: ./desktop/build-mac.sh
+      - name: Test set (with the bundled Ghostscript and TraceDraw)
+        env:
+          PREPFIX_GS: ${{ github.workspace }}/desktop/build/payload/bin/gs
+          TRACEDRAW_CLI: ${{ github.workspace }}/desktop/build/payload/bin/tracedraw-cli
+        run: .venv/bin/python testset/run_tests.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prepfix-macos-arm64
+          path: desktop/src-tauri/target/release/bundle/dmg/*.dmg
+          retention-days: 14
+          if-no-files-found: error
