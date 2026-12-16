@@ -117,6 +117,52 @@ fn app_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     Ok(menu)
 }
 
+#[cfg(target_os = "macos")]
+static MAC_APP: OnceLock<AppHandle> = OnceLock::new();
+
+/// macOS: Dock > Quit, logging out and a quit request from another app all ask the app
+/// delegate `applicationShouldTerminate:` first. tao's delegate (class `TaoAppDelegateParent`)
+/// doesn't implement it, so AppKit quit at once, past the "not saved" question. This adds
+/// the method to that class: it gives the same answer as ⌘Q (may_quit), and when the question
+/// is on screen it says "not now"; "Quit anyway" then quits through app.exit().
+#[cfg(target_os = "macos")]
+fn hook_should_terminate(app: &AppHandle) {
+    use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
+    use objc2::{class, msg_send, sel};
+
+    unsafe extern "C-unwind" fn should_terminate(
+        _this: *mut AnyObject,
+        _cmd: Sel,
+        _sender: *mut AnyObject,
+    ) -> usize {
+        const CANCEL: usize = 0; // NSTerminateCancel
+        const NOW: usize = 1; // NSTerminateNow
+        match MAC_APP.get() {
+            Some(app) if !may_quit(app) => CANCEL,
+            _ => NOW,
+        }
+    }
+
+    let _ = MAC_APP.set(app.clone());
+    let Some(cls) = AnyClass::get(c"TaoAppDelegateParent") else {
+        return; // a newer tao renamed it: ⌘Q still asks, the Dock won't
+    };
+    unsafe {
+        let f: unsafe extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject) -> usize =
+            should_terminate;
+        let imp: Imp = std::mem::transmute(f);
+        let cls = cls as *const AnyClass as *mut AnyClass;
+        if !objc2::ffi::class_addMethod(cls, sel!(applicationShouldTerminate:), imp, c"Q@:@".as_ptr()).as_bool() {
+            return; // tao implements it itself now
+        }
+        // Set the same delegate again so AppKit looks at what it answers afresh.
+        let ns_app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        let delegate: *mut AnyObject = msg_send![ns_app, delegate];
+        let _: () = msg_send![ns_app, setDelegate: std::ptr::null_mut::<AnyObject>()];
+        let _: () = msg_send![ns_app, setDelegate: delegate];
+    }
+}
+
 /// Pages the window may show: the local loading page and our own server, nothing else.
 fn is_ours(url: &Url) -> bool {
     match url.scheme() {
@@ -170,6 +216,9 @@ fn set_unsaved(
     quit: String,
     cancel: String,
 ) {
+    if count == 0 && std::env::var_os("PREPFIX_DIAG_UNSAVED").is_some() {
+        return; // keep the test aid's prompt (see setup)
+    }
     *state.prompt.lock().unwrap() = (count > 0).then_some(QuitPrompt { message, quit, cancel });
 }
 
@@ -366,7 +415,8 @@ fn boot(app: AppHandle) {
         return show_error(&app, &e.to_string());
     }
     let diag = if std::env::var_os("PREPFIX_DIAG").is_some() { "&diag=1" } else { "" };
-    let url = Url::parse(&format!("http://127.0.0.1:{port}/?t={token}{diag}")).unwrap();
+    let version = &app.package_info().version;
+    let url = Url::parse(&format!("http://127.0.0.1:{port}/?t={token}&v={version}{diag}")).unwrap();
     if let Some(w) = app.get_webview_window("main") {
         if let Err(e) = w.navigate(url) {
             show_error(&app, &e.to_string());
@@ -401,7 +451,18 @@ fn main() {
         })
         .setup(|app| {
             #[cfg(target_os = "macos")]
-            app.set_menu(app_menu(app.handle())?)?;
+            {
+                app.set_menu(app_menu(app.handle())?)?;
+                hook_should_terminate(app.handle());
+            }
+            // Test aid: start as if one fixed file were unsaved, to check every way of quitting.
+            if std::env::var_os("PREPFIX_DIAG_UNSAVED").is_some() {
+                *app.state::<Unsaved>().prompt.lock().unwrap() = Some(QuitPrompt {
+                    message: "1 fixed file(s) are not saved yet. If you quit now, they are deleted.".into(),
+                    quit: "Quit anyway".into(),
+                    cancel: "Cancel".into(),
+                });
+            }
             let handle = app.handle().clone();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("prepfix")

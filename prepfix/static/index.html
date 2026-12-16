@@ -78,6 +78,9 @@
   .tool { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 9px;
     border: 1px solid var(--line); background: var(--raised); cursor: pointer; font-size: 13px; color: var(--muted); }
   .tool:hover { border-color: var(--line-strong); color: var(--text); }
+  .tool.update { text-decoration: none; color: var(--accent); background: var(--accent-soft); border-color: transparent; font-weight: 600; }
+  .tool.update:hover { color: var(--accent-hover); }
+  .tool.update[hidden] { display: none; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
   .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.err { background: var(--err); }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--raised); }
@@ -270,6 +273,7 @@
     </div>
   </div>
   <div class="spacer"></div>
+  <a class="tool update" id="update" hidden href="https://github.com/AAYUSH412/prepfix/releases/latest"></a>
   <div class="setup">
     <button class="tool" id="setup-btn" type="button" aria-expanded="false" aria-controls="setup-pop">
       <span class="dot" id="setup-dot"></span><span data-t="setup">Setup</span>
@@ -359,10 +363,46 @@ if (DESK) {
   });
 }
 
+/* ---------------- "new version" note (desktop app only). The app passes its version as ?v=.
+   Asks GitHub for the latest release at most once a day; sends nothing else. */
+const APP_VERSION = new URLSearchParams(location.search).get("v") || "";
+const RELEASES_API = "https://api.github.com/repos/AAYUSH412/prepfix/releases/latest";
+let latestVersion = "";
+const newer = (a, b) => {          // is version a newer than b? ("0.1.10" > "0.1.9")
+  const x = a.split(".").map(Number), y = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+};
+function renderUpdate() {
+  const el = $("#update");
+  const show = !!(APP_VERSION && latestVersion && newer(latestVersion, APP_VERSION));
+  el.hidden = !show;
+  if (show) {
+    el.textContent = t("update").replace("{v}", latestVersion);
+    el.title = t("update-tip").replace("{v}", latestVersion).replace("{have}", APP_VERSION);
+  }
+}
+async function checkUpdate() {
+  if (!DESK || !APP_VERSION) return;
+  let cached = null;
+  try { cached = JSON.parse(store.get("update-check") || "null"); } catch {}
+  if (cached && Date.now() - cached.at < 24 * 3600 * 1000) { latestVersion = cached.v; return renderUpdate(); }
+  try {
+    const res = await fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } });
+    if (!res.ok) return;
+    const tag = String((await res.json()).tag_name || "").replace(/^v/, "");
+    if (!/^\d+\.\d+\.\d+$/.test(tag)) return;
+    latestVersion = tag;
+    store.set("update-check", JSON.stringify({ at: Date.now(), v: tag }));
+    renderUpdate();
+  } catch {}                       // offline: say nothing
+}
+
 /* ---------------- language */
 const T = {
   en: {
     "title": "PDF Fixer", "tagline": "Customer PDFs that open right in CorelDRAW", "setup": "Setup",
+    "update": "New version {v}", "update-tip": "prepfix {v} is out (you have {have}). Click to open the download page.",
     "drop": "Drop files here", "drop-sub": "or click to choose · PDF, AI, EPS · up to 50 MB, 20 pages",
     "opt-cdr": "Also make a .cdr file", "opt-cdr-sub": "CorelDRAW 2022/2023 (version 24)",
     "opt-cmyk": "Convert colours to CMYK", "opt-cmyk-sub": "For offset printing",
@@ -392,6 +432,7 @@ const T = {
   },
   gu: {
     "title": "PDF સુધારક", "tagline": "ગ્રાહકની PDF જે CorelDRAW માં બરાબર ખૂલે", "setup": "સેટઅપ",
+    "update": "નવું વર્ઝન {v}", "update-tip": "prepfix {v} આવી ગયું છે (તમારી પાસે {have} છે). ડાઉનલોડ પેજ ખોલવા ક્લિક કરો.",
     "drop": "ફાઇલો અહીં મૂકો", "drop-sub": "અથવા પસંદ કરવા ક્લિક કરો · PDF, AI, EPS · 50 MB, 20 પાના સુધી",
     "opt-cdr": ".cdr ફાઇલ પણ બનાવો", "opt-cdr-sub": "CorelDRAW 2022/2023 (વર્ઝન 24)",
     "opt-cmyk": "રંગોને CMYK માં બદલો", "opt-cmyk-sub": "ઓફસેટ છાપકામ માટે",
@@ -426,7 +467,7 @@ function applyLang() {
   document.documentElement.lang = lang;
   $$("[data-t]").forEach(el => { el.textContent = t(el.dataset.t); });
   $$("[data-lang]").forEach(b => b.classList.toggle("on", b.dataset.lang === lang));
-  renderList(); renderDetail(); renderSetup();
+  renderList(); renderDetail(); renderSetup(); renderUpdate();
 }
 $$("[data-lang]").forEach(b => b.addEventListener("click", () => { lang = b.dataset.lang; store.set("lang", lang); applyLang(); }));
 
@@ -756,6 +797,7 @@ function renderPreview(box, job) {
 
 applyLang();
 loadSetup();
+checkUpdate();
 </script>
 </body>
 </html>

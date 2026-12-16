@@ -1,6 +1,6 @@
 [package]
 name = "prepfix-desktop"
-version = "0.1.0"
+version = "0.1.1"
 description = "prepfix desktop app: fix customer PDFs so CorelDRAW opens them right"
 license = "AGPL-3.0-or-later"
 edition = "2021"
@@ -14,6 +14,9 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 rand = "0.9"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"   # the same version tao uses; for applicationShouldTerminate: (see main.rs)
 
 [profile.release]
 codegen-units = 1

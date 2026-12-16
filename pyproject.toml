@@ -1,6 +1,6 @@
 [project]
 name = "prepfix"
-version = "0.1.0"
+version = "0.1.1"
 description = "Fix customer PDFs so CorelDRAW opens them: flatten transparency, text to curves, missing fonts, CDR output."
 readme = "README.md"
 license = "AGPL-3.0-or-later"

@@ -55,9 +55,15 @@ Remove it from **Settings → Apps** like any other program.
 | Files you saved | Downloads, or the folder you chose | Never. They are yours |
 | Fonts, chosen save folder | `~/.prepfix/fonts`, `~/.prepfix/desktop.json` | Never |
 
-If fixed files are not saved yet when you quit (⌘Q, the menu, or closing the window), the app asks
-first: "Quit anyway" or "Cancel". On a Mac, **Quit** from the Dock icon's menu closes without
-asking (Tauri can't catch it yet); the working copies are still deleted.
+If fixed files are not saved yet when you quit, the app asks first: "Quit anyway" or "Cancel".
+That covers ⌘Q, the menu, closing the window and, on a Mac, **Quit** from the Dock icon (and
+logging out).
+
+### New versions
+
+Once a day the app asks GitHub for the latest release (one request to `api.github.com`; no files
+and nothing about you are sent). When a newer version exists, a **New version x.y.z** button
+appears at the top; it opens the download page in your browser. Nothing installs by itself.
 
 ## How it is built
 
@@ -74,7 +80,7 @@ On Windows the same layout sits in the install folder, with `prepfix-server.exe`
 
 On start the window shows a local "Starting…" page and runs `prepfix-server` with
 `PORT=0` (it takes 48765–48767 if free, else any port) and a random token. When the server prints
-its address, the window opens `http://127.0.0.1:<port>/?t=<token>`.
+its address, the window opens `http://127.0.0.1:<port>/?t=<token>&v=<app version>`.
 
 - **Only on 127.0.0.1.** Nothing is reachable from other computers.
 - **The token** guards the endpoints that write files (`/api/save`, `/api/save-dir`), so a website
@@ -134,6 +140,11 @@ Ghostscript and TraceDraw are downloaded and checked, test file 01 is made with
 
 To check the native actions without clicking: `PREPFIX_DIAG=1 prepfix.app/Contents/MacOS/prepfix-desktop`.
 The page then calls one command and logs the answer as a `/diag?...` line in `desktop.log` in the session folder (`$TMPDIR/prepfix/session-*/`).
+
+To check the "not saved" question on every way of quitting: start with `PREPFIX_DIAG_UNSAVED=1`
+(the app then acts as if one fixed file were unsaved). On a Mac,
+`osascript -e 'tell application id "io.github.aayush412.prepfix" to quit'` sends the same request
+as Dock > Quit: the app must stay open and ask.
 
 ## Licenses
 
