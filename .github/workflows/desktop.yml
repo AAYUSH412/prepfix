@@ -1,16 +1,58 @@
 # Builds the desktop app for Mac (Apple Silicon .dmg) and Windows (x64 setup .exe), and runs the
-# test set with the exact Ghostscript and TraceDraw each app bundles. Runs only when started by
-# hand: Actions > "Desktop app" > Run workflow. The results are attached to the run as downloads
-# (kept 14 days); nothing is published. A release is made from them separately.
+# test set with the exact Ghostscript and TraceDraw each app bundles.
+#
+# - Run by hand (Actions > "Desktop app" > Run workflow): a test build. The files are attached
+#   to the run (kept 14 days); nothing is released.
+# - Push a version tag (git tag v0.1.2 && git push origin v0.1.2): the same build, then, only if
+#   both jobs pass, a DRAFT release with both files and SHA256SUMS.txt. A draft is hidden until
+#   someone opens it on GitHub and presses Publish. The tag must match the app's version.
 name: Desktop app
 
 on:
   workflow_dispatch:
+  push:
+    tags: ["v*"]
 
 permissions:
   contents: read
 
 jobs:
+  version:
+    # A tag build must be the version written in the app, or the files get the wrong name.
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches the app version
+        run: |
+          app=$(python3 -c "import json; print(json.load(open('desktop/src-tauri/tauri.conf.json'))['version'])")
+          [ "v$app" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME, but the app says $app (tauri.conf.json)."; exit 1; }
+
+  release:
+    # Only for a version tag, and only when both builds and their tests passed.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum *.dmg *.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          sed "s/{version}/${GITHUB_REF_NAME#v}/g" ../.github/release-notes.md > notes.md
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "prepfix ${GITHUB_REF_NAME#v}" --notes-file notes.md \
+            *.dmg *.exe SHA256SUMS.txt
+
   windows:
     runs-on: windows-latest
     timeout-minutes: 60

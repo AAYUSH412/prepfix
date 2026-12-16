@@ -128,8 +128,19 @@ The app is ad-hoc signed (`signingIdentity: "-"`), not notarized.
 GitHub's machines. It runs only when started by hand. Each job also runs `testset/run_tests.py`
 with the exact Ghostscript and TraceDraw its app bundles (03 and 04c are skipped there: the real
 card isn't in the repo and the paid Gujarati font isn't installed). The results are on the run's
-page under **Artifacts** (`prepfix-macos-arm64`, `prepfix-windows-x64`, kept 14 days). Nothing is
-published by the workflow; releases are made from these files.
+page under **Artifacts** (`prepfix-macos-arm64`, `prepfix-windows-x64`, kept 14 days). A run
+started by hand never makes a release.
+
+### Releasing a new version
+
+1. Raise the version in `desktop/src-tauri/tauri.conf.json`, `desktop/src-tauri/Cargo.toml` and
+   `pyproject.toml` (then `uv lock`), and commit.
+2. Tag that commit and push the tag: `git tag v0.1.2 && git push origin v0.1.2`.
+3. The workflow builds and tests both apps. Only if both pass, it makes a **draft** release with
+   the `.dmg`, the `.exe` and `SHA256SUMS.txt`, and notes from `.github/release-notes.md`. If the
+   tag doesn't match the app's version, it stops before building.
+4. On GitHub, open **Releases**, edit the draft (fill in "What's new"), and press **Publish**.
+   Until then nobody sees it, and the app's "New version" button doesn't show it.
 
 ## Build it (Windows)
 
