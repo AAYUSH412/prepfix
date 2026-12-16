@@ -4,7 +4,7 @@ The same fixer as the web page, in its own window. Nothing to install besides th
 Ghostscript, TraceDraw (`.cdr`) and Python are packed inside it.
 
 Status: **macOS on Apple Silicon** (M1 and newer) and **64-bit Windows 10/11** (Intel/AMD; not
-ARM, not Windows 7). The Windows build is new and is being tested on a real PC.
+ARM, not Windows 7). Download: [latest release](https://github.com/AAYUSH412/prepfix/releases/latest).
 
 ## Install (Mac)
 

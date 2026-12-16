@@ -34,7 +34,10 @@ Need to change the wording? Turn on **Keep text editable** (`--editable`). You t
 The easiest way: one app with everything inside (Ghostscript, TraceDraw, Python). Results save to
 Downloads (or a folder you pick), and **Open in CorelDRAW** opens the `.cdr` directly.
 
-For Apple Silicon Macs and 64-bit Windows 10/11 (the Windows build is new). It isn't signed with a
+**Download:** [latest release](https://github.com/AAYUSH412/prepfix/releases/latest): `.dmg` for
+Mac, `-setup.exe` for Windows.
+
+For Apple Silicon Macs and 64-bit Windows 10/11. It isn't signed with a
 paid certificate, so the first time you allow it once:
 - **Mac:** System Settings → Privacy & Security → **Open Anyway**;
 - **Windows:** "Windows protected your PC" → **More info** → **Run anyway**.
