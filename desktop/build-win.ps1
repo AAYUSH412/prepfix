@@ -17,6 +17,8 @@ $GS_TAG     = "gs10081"
 $GS_SHA512  = "495f06bd98760fc35eb37fc95c1e5934780bed8934cc0180cac58e66464aa09c92b020ff3d3e622a3ac5db792284444967a59b263c54d5fd364f221295e8852f"  # gs10081w64.exe
 $TD_VERSION = "0.60.2"
 $TD_SHA256  = "248a2f2d57e99a574e2eae023a2ab6c3bf20af19468a40021373d6a3e86a463e"  # tracedraw-0.60.2-windows-x86_64-portable.zip
+$PT_VERSION = "1.16"   # potrace (GPL-2.0-or-later), traces black-and-white pictures
+$PT_SHA256  = "63699f9885b5ed053977fd94452a7bdbb77ee62b77bf28a3f17b2f14b9b9c65d"  # potrace-1.16.win64.zip
 
 $Root    = (Resolve-Path "$PSScriptRoot\..").Path
 $Desk    = "$Root\desktop"
@@ -64,7 +66,18 @@ if (-not (Test-Path "$TdDir\tracedraw-cli.exe")) {
   7z e $zip "-o$TdDir" tracedraw-cli.exe -r -y | Out-Null
 }
 
-# ---------------------------------------------------------------- 3. the server (PyInstaller)
+# ---------------------------------------------------------------- 3. potrace
+# potrace's official 64-bit Windows build: one program, no DLLs.
+$PtDir = "$Deps\potrace-$PT_VERSION-win64"
+if (-not (Test-Path "$PtDir\potrace.exe")) {
+  $zip = "$Deps\src\potrace-$PT_VERSION.win64.zip"
+  Get-Checked "https://potrace.sourceforge.net/download/$PT_VERSION/potrace-$PT_VERSION.win64.zip" `
+              $zip SHA256 $PT_SHA256
+  7z e $zip "-o$PtDir" potrace.exe -r -y | Out-Null
+}
+if (-not (Test-Path "$PtDir\potrace.exe")) { throw "potrace.exe is missing from $PtDir" }
+
+# ---------------------------------------------------------------- 4. the server (PyInstaller)
 Write-Host "== Freezing the prepfix server"
 Set-Location $Root
 $Py = "$Root\.venv\Scripts\python.exe"
@@ -78,7 +91,7 @@ Remove-Item -Recurse -Force "$Build\pyi", "$Build\pyi-work" -ErrorAction Silentl
   --exclude-module tkinter --exclude-module mcp `
   "$Desk\server_entry.py"
 
-# ---------------------------------------------------------------- 4. payload
+# ---------------------------------------------------------------- 5. payload
 Remove-Item -Recurse -Force $Payload -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force "$Payload\bin" | Out-Null
 Copy-Item -Recurse "$Build\pyi\prepfix-server" "$Payload\server"
@@ -87,17 +100,18 @@ Copy-Item -Recurse "$Build\pyi\prepfix-server" "$Payload\server"
 Copy-Item "$GsDir\bin\gswin64c.exe", "$GsDir\bin\gsdll64.dll" "$Payload\bin\"
 Copy-Item "$TdDir\tracedraw-cli.exe" "$Payload\bin\"
 [System.IO.File]::WriteAllText("$Payload\bin\tracedraw-cli.version", $TD_VERSION)
+Copy-Item "$PtDir\potrace.exe" "$Payload\bin\"
 Get-ChildItem "$Payload\bin" | ForEach-Object { "  bin\{0}  {1:N0} bytes" -f $_.Name, $_.Length }
 
 # Smoke test: the frozen server, with the bundled gs, fixes a file before we package it.
-if (-not (Test-Path "$Root\testset\pdfs\01-control-normal.pdf")) {
+if (-not (Test-Path "$Root\testset\pdfs\01-control-normal.pdf") -or -not (Test-Path "$Root\testset\pdfs\17-bw-line-art.png")) {
   Write-Host "== Making the test files"
   uv run --no-project --with pymupdf --with pillow python testset\make_testset.py testset\pdfs | Out-Null
 }
 Write-Host "== Smoke test"
 & $Py "$Desk\smoke_test.py" $Payload
 
-# ---------------------------------------------------------------- 5. the app
+# ---------------------------------------------------------------- 6. the app
 Write-Host "== Building the installer"
 Set-Location "$Desk\src-tauri"
 cargo tauri build --bundles nsis

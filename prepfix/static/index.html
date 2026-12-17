@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PDF Fixer</title>
+<title>prepfix</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%232459e0%22/%3E%3Cpath d=%22M11 16.5l3.5 3.5 7-7.5%22 fill=%22none%22 stroke=%22white%22 stroke-width=%223%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
 <style>
   /* Google Sans Flex (SIL OFL 1.1, see fonts/OFL-google-sans-flex.txt), bundled so it works offline. */
@@ -122,6 +122,32 @@
   .switch input:checked + .knob::after { transform: translateX(16px); }
   .switch input:focus-visible + .knob { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+  /* two tasks, two tabs */
+  .tabs { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); margin-left: 18px; }
+  .tabs button { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border: 0; border-radius: 9px;
+    background: none; color: var(--muted); font-size: 14px; font-weight: 560; cursor: pointer; white-space: nowrap; }
+  .tabs button:hover { color: var(--text); }
+  .tabs button[aria-selected="true"] { background: var(--raised); color: var(--accent); box-shadow: var(--shadow); }
+  .tabs .count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--accent-soft); color: var(--accent);
+    font-size: 12px; font-weight: 650; display: inline-grid; place-items: center; }
+  .tabs .count:empty { display: none; }
+  [data-panel][hidden] { display: none; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--bg);
+    padding: 10px 16px; border-radius: 10px; font-size: 13.5px; box-shadow: var(--shadow); z-index: 20; }
+  .toast[hidden] { display: none; }
+  .one { display: flex; justify-content: center; }
+  .one img { display: block; max-width: 100%; max-height: 72vh; border: 1px solid var(--line); border-radius: 8px; }
+  .pic-note { margin: 4px 2px 0; font-size: 12.5px; color: var(--faint); }
+  .strip { margin-top: 22px; }
+  .strip h3 { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; }
+  .strip p { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+  .strip .row8 { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+  .strip button { border: 1.5px solid var(--line); border-radius: 10px; background: #fff; padding: 4px; cursor: pointer; display: grid; gap: 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+  .strip button:hover { border-color: var(--line-strong); color: var(--text); }
+  .strip button.on { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .strip img { width: 100%; aspect-ratio: 3 / 2; object-fit: contain; display: block; }
+  @media (max-width: 900px) { .strip .row8 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .grp { font-size: 12px; font-weight: 600; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; padding: 4px 2px 0; }
   .list-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 600;
     color: var(--faint); text-transform: uppercase; letter-spacing: .06em; padding: 0 2px; }
   .list-head button { border: 0; background: none; color: var(--faint); cursor: pointer; font-size: 12px; text-transform: none; letter-spacing: 0; }
@@ -240,6 +266,7 @@
   /* ---------- desktop app: where results are saved */
   .save-to { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center;
     border: 1px solid var(--line); border-radius: 12px; background: var(--raised); padding: 10px 12px; }
+  .save-to[hidden] { display: none; }
   .save-to .lbl { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; }
   .save-to b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .saved { margin-top: 12px; font-size: 13.5px; color: var(--ok); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -257,7 +284,9 @@
     .main { padding: 20px 16px 48px; }
     .outs, .sbs { grid-template-columns: 1fr; }
     .brand p { display: none; }
-    .top { padding: 10px 16px; gap: 8px; }
+    .top { padding: 10px 16px; gap: 8px; flex-wrap: wrap; }
+    .tabs { order: 5; margin: 4px 0 0; width: 100%; }
+    .tabs button { flex: 1; justify-content: center; padding: 0 8px; }
   }
 </style>
 </head>
@@ -268,10 +297,18 @@
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 14 2 2 4-4"/></svg>
     </div>
     <div>
-      <h1 data-t="title">PDF Fixer</h1>
-      <p data-t="tagline">Customer PDFs that open right in CorelDRAW</p>
+      <h1>prepfix</h1>
+      <p id="tagline">Customer PDFs that open right in CorelDRAW</p>
     </div>
   </div>
+  <nav class="tabs" role="tablist" aria-label="Task">
+    <button type="button" role="tab" id="tab-pdf" data-tab="pdf" aria-controls="detail">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
+      <span data-t="tab-pdf">PDF for CorelDRAW</span><span class="count" id="count-pdf"></span></button>
+    <button type="button" role="tab" id="tab-pic" data-tab="pic" aria-controls="detail">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>
+      <span data-t="tab-pic">B/W to CDR</span><span class="count" id="count-pic"></span></button>
+  </nav>
   <div class="spacer"></div>
   <a class="tool update" id="update" hidden href="https://github.com/AAYUSH412/prepfix/releases/latest"></a>
   <div class="setup">
@@ -292,18 +329,26 @@
   <aside class="side">
     <div id="drop" tabindex="0" role="button" aria-label="Choose files">
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
-      <strong data-t="drop">Drop files here</strong>
-      <span data-t="drop-sub">or click to choose · PDF, AI, EPS · up to 50 MB, 20 pages</span>
-      <input id="pick" type="file" multiple hidden accept=".pdf,.ai,.eps,.ps,application/pdf">
+      <strong id="drop-title">Drop PDFs here</strong>
+      <span id="drop-sub">or click to choose · PDF, AI, EPS · up to 50 MB, 20 pages</span>
+      <input id="pick" type="file" multiple hidden>
     </div>
 
-    <div class="opts">
+    <div class="opts" data-panel="pdf">
       <label class="switch"><span><span data-t="opt-cdr">Also make a .cdr file</span><small data-t="opt-cdr-sub">CorelDRAW 2022/2023 (version 24)</small></span>
         <input type="checkbox" id="opt-cdr" checked><span class="knob"></span></label>
       <label class="switch"><span><span data-t="opt-cmyk">Convert colours to CMYK</span><small data-t="opt-cmyk-sub">For offset printing</small></span>
         <input type="checkbox" id="opt-cmyk"><span class="knob"></span></label>
       <label class="switch"><span><span data-t="opt-edit">Keep text editable</span><small data-t="opt-edit-sub">Only to change the wording · needs the fonts</small></span>
         <input type="checkbox" id="opt-edit"><span class="knob"></span></label>
+    </div>
+
+    <div class="opts" data-panel="pic">
+      <label class="switch"><span><span data-t="opt-uneven">Uneven light</span><small data-t="opt-uneven-sub">A phone photo with shadows</small></span>
+        <input type="checkbox" id="opt-uneven"><span class="knob"></span></label>
+      <label class="switch"><span><span data-t="opt-simpler">Simpler shapes</span><small data-t="opt-simpler-sub">Fewer nodes, easier to edit</small></span>
+        <input type="checkbox" id="opt-simpler"><span class="knob"></span></label>
+      <p class="pic-note" data-t="pic-note">You get a .cdr (CorelDRAW X5 and newer), a PDF and a transparent PNG, all pure black.</p>
     </div>
 
     <div class="save-to" id="save-to" hidden>
@@ -321,8 +366,9 @@
     <footer><span data-t="privacy">Runs on this computer only. Nothing is uploaded. Results are deleted after 24 hours.</span></footer>
   </aside>
 
-  <main class="main" id="detail"></main>
+  <main class="main" id="detail" role="tabpanel"></main>
 </div>
+<div class="toast" id="toast" role="status" hidden></div>
 
 <script>
 const $ = (s, el = document) => el.querySelector(s);
@@ -401,9 +447,25 @@ async function checkUpdate() {
 /* ---------------- language */
 const T = {
   en: {
-    "title": "PDF Fixer", "tagline": "Customer PDFs that open right in CorelDRAW", "setup": "Setup",
+    "tagline-pdf": "Customer PDFs that open right in CorelDRAW", "tagline-pic": "Black-and-white pictures turned into CorelDRAW curves", "setup": "Setup",
+    "tab-pdf": "PDF for CorelDRAW", "tab-pic": "B/W to CDR",
+    "drop-pdf": "Drop PDFs here", "drop-pic": "Drop B/W pictures here", "drop-sub-pic": "or click to choose · PNG, JPG, WebP, or a scanned PDF · up to 50 MB",
+    "moved-pic": "{n} picture(s) moved to “B/W to CDR”", "moved-pdf": "{n} file(s) moved to “PDF for CorelDRAW”",
+    "moved-layout": "This PDF is a layout, not one picture, so it moved to “PDF for CorelDRAW”",
+    "wp-title": "Drop a black-and-white picture to start", "wp-sub": "Clipart, line art, a logo or a scan becomes pure black curves you can edit in CorelDRAW. Then pick the line thickness.",
+    "wp-cdr": "Curves in pure black, CDR version 15: opens in CorelDRAW X5 and every newer one.",
+    "wp-more": "The same curves as a PDF, and a transparent PNG (2000 px) for quick use.",
+    "tag-cdr15": "CorelDRAW file", "tag-more": "PDF · PNG",
+    "opt-uneven": "Uneven light", "opt-uneven-sub": "A phone photo with shadows",
+    "opt-simpler": "Simpler shapes", "opt-simpler-sub": "Fewer nodes, easier to edit",
+    "pic-note": "You get a .cdr (CorelDRAW X5 and newer), a PDF and a transparent PNG, all pure black.",
+    "thick": "Line thickness", "thick-sub": "Pick the one that looks right: thin lines on the left, thick on the right. The files are made again with it.",
     "update": "New version {v}", "update-tip": "prepfix {v} is out (you have {have}). Click to open the download page.",
-    "drop": "Drop files here", "drop-sub": "or click to choose · PDF, AI, EPS · up to 50 MB, 20 pages",
+    "drop-sub": "or click to choose · PDF, AI, EPS · up to 50 MB, 20 pages",
+    "grp-pdf": "For PDFs", "grp-pic": "For pictures",
+    "w-pic": "A black-and-white picture to turn into curves? Use the “B/W to CDR” tab. A picture dropped here moves there by itself.",
+    "making": "Tracing…", "making-note": "Tracing the picture into curves and checking them.", "ready": "Ready", "sharper": "Traced",
+    "with-pic": "B/W", "again-pic": "Trace again", "check-pic": "Traced · check notes",
     "opt-cdr": "Also make a .cdr file", "opt-cdr-sub": "CorelDRAW 2022/2023 (version 24)",
     "opt-cmyk": "Convert colours to CMYK", "opt-cmyk-sub": "For offset printing",
     "opt-edit": "Keep text editable", "opt-edit-sub": "Only to change the wording · needs the fonts",
@@ -419,7 +481,7 @@ const T = {
     "attention": "Needs your attention", "done": "What was done", "preview": "Preview", "compare": "Compare", "side": "Side by side",
     "original": "Original", "result": "Fixed", "page": "Page", "pages": "pages",
     "no-reach": "Could not reach the fixer. Is it still running?",
-    "s-ready": "Ready", "s-gs": "Ghostscript", "s-td": "TraceDraw (for .cdr)", "s-fonts": "Fonts folder", "s-missing": "Not found",
+    "s-ready": "Ready", "s-gs": "Ghostscript", "s-td": "TraceDraw (for .cdr)", "s-up": "AI enlarger (for pictures)", "s-fonts": "Fonts folder", "s-missing": "Not found",
     "s-fonts-help": "Put a missing font (.ttf/.otf) here, then press Fix again.",
     "save-to": "Save results to", "change": "Change…", "save-all": "Save all", "save-one": "Save",
     "saved": "Saved to", "show-finder": "Show in Finder", "show-folder": "Show in folder",
@@ -431,9 +493,25 @@ const T = {
     "unsaved": "{n} fixed file(s) are not saved yet. If you quit now, they are deleted.", "quit": "Quit anyway", "cancel": "Cancel",
   },
   gu: {
-    "title": "PDF સુધારક", "tagline": "ગ્રાહકની PDF જે CorelDRAW માં બરાબર ખૂલે", "setup": "સેટઅપ",
+    "tagline-pdf": "ગ્રાહકની PDF જે CorelDRAW માં બરાબર ખૂલે", "tagline-pic": "કાળા-સફેદ ચિત્રો CorelDRAW કર્વમાં", "setup": "સેટઅપ",
+    "tab-pdf": "CorelDRAW માટે PDF", "tab-pic": "B/W થી CDR",
+    "drop-pdf": "PDF અહીં મૂકો", "drop-pic": "કાળા-સફેદ ચિત્રો અહીં મૂકો", "drop-sub-pic": "અથવા પસંદ કરવા ક્લિક કરો · PNG, JPG, WebP, અથવા સ્કેન કરેલી PDF · 50 MB સુધી",
+    "moved-pic": "{n} ચિત્ર “B/W થી CDR” માં ખસેડ્યાં", "moved-pdf": "{n} ફાઇલ “CorelDRAW માટે PDF” માં ખસેડી",
+    "moved-layout": "આ PDF એક ચિત્ર નથી, લેઆઉટ છે, તેથી “CorelDRAW માટે PDF” માં ખસેડી",
+    "wp-title": "શરૂ કરવા કાળું-સફેદ ચિત્ર મૂકો", "wp-sub": "ક્લિપઆર્ટ, લાઇન આર્ટ, લોગો કે સ્કેન શુદ્ધ કાળા કર્વ બને છે, જે CorelDRAW માં બદલી શકાય. પછી લાઇનની જાડાઈ પસંદ કરો.",
+    "wp-cdr": "શુદ્ધ કાળા કર્વ, CDR વર્ઝન 15: CorelDRAW X5 અને દરેક નવા વર્ઝનમાં ખૂલે છે.",
+    "wp-more": "એ જ કર્વ PDF માં, અને ઝડપી ઉપયોગ માટે પારદર્શક PNG (2000 px).",
+    "tag-cdr15": "CorelDRAW ફાઇલ", "tag-more": "PDF · PNG",
+    "opt-uneven": "અસમાન પ્રકાશ", "opt-uneven-sub": "પડછાયાવાળો મોબાઇલ ફોટો",
+    "opt-simpler": "સરળ આકાર", "opt-simpler-sub": "ઓછા નોડ, બદલવામાં સહેલું",
+    "pic-note": "તમને .cdr (CorelDRAW X5 અને નવું), એક PDF અને પારદર્શક PNG મળે છે, બધું શુદ્ધ કાળું.",
+    "thick": "લાઇનની જાડાઈ", "thick-sub": "જે બરાબર લાગે તે પસંદ કરો: ડાબે પાતળી, જમણે જાડી લાઇન. ફાઇલો તેનાથી ફરી બને છે.",
     "update": "નવું વર્ઝન {v}", "update-tip": "prepfix {v} આવી ગયું છે (તમારી પાસે {have} છે). ડાઉનલોડ પેજ ખોલવા ક્લિક કરો.",
-    "drop": "ફાઇલો અહીં મૂકો", "drop-sub": "અથવા પસંદ કરવા ક્લિક કરો · PDF, AI, EPS · 50 MB, 20 પાના સુધી",
+    "drop-sub": "અથવા પસંદ કરવા ક્લિક કરો · PDF, AI, EPS · 50 MB, 20 પાના સુધી",
+    "grp-pdf": "PDF માટે", "grp-pic": "ચિત્રો માટે",
+    "w-pic": "કાળા-સફેદ ચિત્રને કર્વમાં ફેરવવું છે? “B/W થી CDR” ટેબ વાપરો. અહીં મૂકેલું ચિત્ર આપમેળે ત્યાં જશે.",
+    "making": "ટ્રેસ થઈ રહ્યું છે…", "making-note": "ચિત્રને કર્વમાં ફેરવી અને તપાસી રહ્યા છીએ.", "ready": "તૈયાર", "sharper": "ટ્રેસ કરેલું",
+    "with-pic": "B/W", "again-pic": "ફરી ટ્રેસ કરો", "check-pic": "ટ્રેસ થયું · નોંધ જુઓ",
     "opt-cdr": ".cdr ફાઇલ પણ બનાવો", "opt-cdr-sub": "CorelDRAW 2022/2023 (વર્ઝન 24)",
     "opt-cmyk": "રંગોને CMYK માં બદલો", "opt-cmyk-sub": "ઓફસેટ છાપકામ માટે",
     "opt-edit": "લખાણ બદલી શકાય તેવું રાખો", "opt-edit-sub": "ફક્ત શબ્દો બદલવા · ફોન્ટ જોઈએ",
@@ -449,7 +527,7 @@ const T = {
     "attention": "ધ્યાન આપો", "done": "શું કર્યું", "preview": "પૂર્વદર્શન", "compare": "સરખામણી", "side": "બાજુ-બાજુમાં",
     "original": "મૂળ", "result": "સુધારેલી", "page": "પાનું", "pages": "પાના",
     "no-reach": "સુધારક સુધી પહોંચી શકાયું નથી. શું તે હજુ ચાલુ છે?",
-    "s-ready": "તૈયાર", "s-gs": "Ghostscript", "s-td": "TraceDraw (.cdr માટે)", "s-fonts": "ફોન્ટ ફોલ્ડર", "s-missing": "મળ્યું નથી",
+    "s-ready": "તૈયાર", "s-gs": "Ghostscript", "s-td": "TraceDraw (.cdr માટે)", "s-up": "AI મોટું કરનાર (ચિત્રો માટે)", "s-fonts": "ફોન્ટ ફોલ્ડર", "s-missing": "મળ્યું નથી",
     "s-fonts-help": "ખૂટતો ફોન્ટ (.ttf/.otf) અહીં મૂકો, પછી ‘ફરી સુધારો’ દબાવો.",
     "save-to": "પરિણામો અહીં સાચવો", "change": "બદલો…", "save-all": "બધું સાચવો", "save-one": "સાચવો",
     "saved": "સાચવ્યું:", "show-finder": "Finder માં બતાવો", "show-folder": "ફોલ્ડરમાં બતાવો",
@@ -467,7 +545,7 @@ function applyLang() {
   document.documentElement.lang = lang;
   $$("[data-t]").forEach(el => { el.textContent = t(el.dataset.t); });
   $$("[data-lang]").forEach(b => b.classList.toggle("on", b.dataset.lang === lang));
-  renderList(); renderDetail(); renderSetup(); renderUpdate();
+  renderTab(); renderSetup(); renderUpdate();
 }
 $$("[data-lang]").forEach(b => b.addEventListener("click", () => { lang = b.dataset.lang; store.set("lang", lang); applyLang(); }));
 
@@ -517,7 +595,7 @@ function renderSetup() {
   dot.className = "dot " + (!gs.version ? "err" : !td.version ? "warn" : "ok");
   const row = (label, v, path) => `<div class="row"><span class="dot ${v ? "ok" : "err"}"></span><div><b>${esc(label)}</b>: ${esc(v || t("s-missing"))}<br><code>${esc(path)}</code></div></div>`;
   pop.innerHTML = `<h3>${esc(t("setup"))} · prepfix ${esc(setup.prepfix)}</h3>
-    ${row(t("s-gs"), gs.version, gs.path)}${row(t("s-td"), td.version, td.path)}
+    ${row(t("s-gs"), gs.version, gs.path)}${row(t("s-td"), td.version, td.path)}${setup.upscaler ? row(t("s-up"), setup.upscaler.version, setup.upscaler.path) : ""}
     <div class="row"><span class="dot"></span><div><b>${esc(t("s-fonts"))}</b><br><code>${esc(setup.fonts_folder)}</code><br>${esc(t("s-fonts-help"))}</div></div>`;
 }
 $("#setup-btn").addEventListener("click", e => {
@@ -531,36 +609,71 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") $("#setup-po
 /* ---------------- jobs */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const size = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
-const jobs = [];          // {id, file, password, busy, started, data, view: {page, mode, out}}
+const jobs = [];          // {id, tab, file, password, busy, started, data, view: {page, mode, out}}
 let selected = null, seq = 0;
+
+/* ---------------- two tasks, two tabs: "pdf" (PDF for CorelDRAW) and "pic" (Sharper picture) */
+let tab = store.get("tab") === "pic" ? "pic" : "pdf";
+const lastSel = { pdf: null, pic: null };
+const ACCEPT = { pdf: ".pdf,.ai,.eps,.ps,application/pdf", pic: ".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" };
+const isImageFile = file => /\.(png|jpe?g|webp)$/i.test(file.name) || /^image\/(png|jpeg|webp)$/.test(file.type);
+// A picture always goes to "B/W to CDR". A PDF stays in the tab it was dropped on: on the B/W tab
+// a scanned one-picture PDF is traced, and any other PDF moves to the PDF tab once checked.
+const tabFor = file => isImageFile(file) || tab === "pic" ? "pic" : "pdf";
+const inTab = () => jobs.filter(j => j.tab === tab);
+function setTab(which, keep) {
+  if (which !== tab) { lastSel[tab] = selected; tab = which; store.set("tab", which); }
+  selected = keep ?? lastSel[which] ?? inTab()[0]?.id ?? null;
+  if (!jobs.some(j => j.id === selected && j.tab === which)) selected = inTab()[0]?.id ?? null;
+  renderTab();
+}
+function renderTab() {
+  $$(".tabs [data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+  $$("[data-panel]").forEach(el => { el.hidden = el.dataset.panel !== tab; });
+  $("#tagline").textContent = t(tab === "pic" ? "tagline-pic" : "tagline-pdf");
+  $("#drop-title").textContent = t(tab === "pic" ? "drop-pic" : "drop-pdf");
+  $("#drop-sub").textContent = t(tab === "pic" ? "drop-sub-pic" : "drop-sub");
+  $("#pick").accept = ACCEPT[tab];
+  renderList(); renderDetail();
+}
+$$(".tabs [data-tab]").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
+let toastTimer = null;
+function toast(text) {
+  const el = $("#toast");
+  el.textContent = text; el.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 3500);
+}
 
 const drop = $("#drop"), pick = $("#pick");
 drop.addEventListener("click", () => pick.click());
 drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick.click(); } });
-pick.addEventListener("change", () => { [...pick.files].forEach(add); pick.value = ""; });
+pick.addEventListener("change", () => { addFiles([...pick.files]); pick.value = ""; });
 ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
 ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
-drop.addEventListener("drop", e => [...e.dataTransfer.files].forEach(add));
+drop.addEventListener("drop", e => addFiles([...e.dataTransfer.files]));
 // Dropping anywhere on the window works too.
 window.addEventListener("dragover", e => e.preventDefault());
-window.addEventListener("drop", e => { e.preventDefault(); if (!e.target.closest("#drop")) [...e.dataTransfer.files].forEach(add); });
-const OPT_IDS = ["opt-cdr", "opt-cmyk", "opt-edit"];
-const opts = () => ({ cdr: $("#opt-cdr").checked, cmyk: $("#opt-cmyk").checked, edit: $("#opt-edit").checked });
+window.addEventListener("drop", e => { e.preventDefault(); if (!e.target.closest("#drop")) addFiles([...e.dataTransfer.files]); });
+const OPT_IDS = ["opt-cdr", "opt-cmyk", "opt-edit", "opt-uneven", "opt-simpler"];
+const opts = () => ({ cdr: $("#opt-cdr").checked, cmyk: $("#opt-cmyk").checked, edit: $("#opt-edit").checked,
+                      uneven: $("#opt-uneven").checked, simpler: $("#opt-simpler").checked });
 for (const id of OPT_IDS) {
   const saved = store.get(id);
   if (saved !== null) $("#" + id).checked = saved === "1";
 }
+// What a re-run depends on: a traced picture's switches, or a PDF's switches.
+const optKey = (o, pic) => pic ? `${o.uneven}|${o.simpler}` : `${o.cdr}|${o.cmyk}|${o.edit}`;
 let reapplyTimer = null;
 OPT_IDS.forEach(id => $("#" + id).addEventListener("change", e => {
   store.set(id, e.target.checked ? "1" : "0");
-  // The file on screen is fixed again with the new options (after a short pause, so
-  // flipping both switches starts one run, not two).
+  // The file on screen is made again with the new options (after a short pause, so
+  // flipping two switches starts one run, not two).
   clearTimeout(reapplyTimer);
   reapplyTimer = setTimeout(() => {
     const job = jobs.find(j => j.id === selected);
-    const o = opts();
-    if (job && !job.busy && job.data && ["ok", "error"].includes(job.data.status)
-        && (job.opts.cdr !== o.cdr || job.opts.cmyk !== o.cmyk || job.opts.edit !== o.edit)) run(job);
+    if (!job || job.busy || !job.data || !["ok", "error"].includes(job.data.status)) return;
+    const pic = job.tab === "pic";
+    if (optKey(job.opts, pic) !== optKey(opts(), pic)) run(job);
   }, 450);
 }));
 
@@ -570,23 +683,36 @@ function closeJob(id) {
   const [job] = jobs.splice(i, 1);
   if (job.data && job.data.job)       // delete its results and previews on this computer now
     fetch("/api/close", { method: "POST", body: JSON.stringify({ job: job.data.job }) }).catch(() => {});
-  if (selected === id) selected = (jobs[i] || jobs[i - 1] || {}).id ?? null;
+  if (selected === id) selected = inTab()[0]?.id ?? null;
   renderList(); renderDetail();
 }
 
 $("#clear").addEventListener("click", () => {
-  for (let i = jobs.length - 1; i >= 0; i--) if (!jobs[i].busy) {
+  for (let i = jobs.length - 1; i >= 0; i--) if (!jobs[i].busy && jobs[i].tab === tab) {
     const d = jobs[i].data;
     if (d && d.job) fetch("/api/close", { method: "POST", body: JSON.stringify({ job: d.job }) }).catch(() => {});
     jobs.splice(i, 1);
   }
-  if (!jobs.find(j => j.id === selected)) selected = jobs[0]?.id ?? null;
+  if (!jobs.find(j => j.id === selected)) selected = inTab()[0]?.id ?? null;
   renderList(); renderDetail();
 });
 
-function add(file) {
-  const job = { id: ++seq, file, password: "", busy: false, data: null, opts: opts(), view: { page: 0, mode: "compare", doneOpen: false } };
-  jobs.unshift(job); selected = job.id; run(job);
+// Each file goes to its own tab. A file dropped in the other tab moves there (with a note);
+// the window switches only when none of the dropped files belongs to the open tab.
+function addFiles(files) {
+  const made = files.map(file => ({ id: ++seq, tab: tabFor(file), file, password: "", busy: false, data: null,
+    opts: opts(), threshold: 55, view: { page: 0, mode: "compare", doneOpen: false } }));
+  if (!made.length) return;
+  const here = made.filter(j => j.tab === tab), away = made.filter(j => j.tab !== tab);
+  jobs.unshift(...made.reverse());
+  if (here.length) selected = here[here.length - 1].id;
+  else setTab(away[0].tab, away[away.length - 1].id);
+  if (away.length) {
+    const other = away[0].tab;
+    toast(t(other === "pic" ? "moved-pic" : "moved-pdf").replace("{n}", away.length));
+    lastSel[other] = away[away.length - 1].id;
+  }
+  made.forEach(j => run(j));
 }
 
 async function run(job, password = job.password) {
@@ -603,6 +729,8 @@ async function run(job, password = job.password) {
         "X-Cmyk": job.opts.cmyk ? "1" : "0",
         "X-Cdr": job.opts.cdr ? "1" : "0",
         "X-Editable": job.opts.edit ? "1" : "0",
+        "X-Mode": job.tab === "pic" ? "trace" : "fix",
+        "X-Trace": encodeURIComponent(JSON.stringify({ threshold: job.threshold, uneven: job.opts.uneven, simpler: job.opts.simpler })),
       },
     });
     job.data = await res.json();
@@ -610,20 +738,34 @@ async function run(job, password = job.password) {
     job.data = { status: "error", messages: [{ level: "error", text: t("no-reach") }] };
   }
   job.busy = false; job.view.page = 0;
+  if (job.tab === "pic" && job.data.status !== "error" && job.data.kind === "pdf" && !job.data.picture) {
+    // A PDF dropped on the B/W tab that is a layout, not one picture: it was fixed as a PDF.
+    job.tab = "pdf";
+    toast(t("moved-layout"));
+    if (job.id === selected) return setTab("pdf", job.id);
+    lastSel.pdf = job.id;
+  }
   renderList(); if (job.id === selected) renderDetail();
 }
 
 function chipFor(job) {
-  if (job.busy) return `<span class="chip busy"><span class="spinner"></span>${esc(t("fixing"))}</span>`;
+  const isPic = isPicture(job);
+  if (job.busy) return `<span class="chip busy"><span class="spinner"></span>${esc(t(isPic ? "making" : "fixing"))}</span>`;
   const d = job.data || {};
   if (d.status === "ok") return (d.messages || []).some(m => m.level === "warn")
-    ? `<span class="chip warn">${esc(t("check"))}</span>` : `<span class="chip ok">${esc(t("fixed"))}</span>`;
+    ? `<span class="chip warn">${esc(t(isPic ? "check-pic" : "check"))}</span>` : `<span class="chip ok">${esc(t(isPic ? "ready" : "fixed"))}</span>`;
   if (d.status === "needs_password" || d.status === "wrong_password") return `<span class="chip warn">${esc(t("pw-needed"))}</span>`;
   return `<span class="chip err">${esc(t("not-fixed"))}</span>`;
 }
 
+// A picture: the server said so, or (while it works) the file name says so.
+const isPicture = job => job.data ? !!job.data.picture : job.tab === "pic";
+
 function metaFor(job) {
   const d = job.data || {};
+  if (isPicture(job)) return [size(job.file.size), t("with-pic"),
+    d.seconds != null && !job.busy ? `${d.seconds} s` : "", job.opts.uneven ? t("opt-uneven").toLowerCase() : `${job.threshold}%`,
+    job.opts.simpler ? t("opt-simpler").toLowerCase() : ""].filter(Boolean).join(" · ");
   return [size(job.file.size), d.pages ? `${d.pages} ${t(d.pages > 1 ? "pages" : "page").toLowerCase()}` : "",
           d.seconds != null && !job.busy ? `${d.seconds} s` : "",
           job.opts.cdr ? t("with-cdr") : "", job.opts.cmyk ? t("with-cmyk") : "",
@@ -644,10 +786,11 @@ function reportUnsaved() {
 function renderList() {
   reportUnsaved();
   if (DESK) $("footer [data-t]").textContent = t("privacy-desk");
-  const list = $("#list");
-  $("#clear").hidden = !jobs.some(j => !j.busy);
-  if (!jobs.length) { list.innerHTML = `<div class="empty-list">${esc(t("no-files"))}</div>`; return; }
-  list.innerHTML = jobs.map(j => `<div class="row"><button type="button" class="item ${j.id === selected ? "on" : ""}" data-id="${j.id}" aria-current="${j.id === selected}">
+  const list = $("#list"), mine = inTab();
+  for (const k of ["pdf", "pic"]) { const n = jobs.filter(j => j.tab === k).length; $("#count-" + k).textContent = n || ""; }
+  $("#clear").hidden = !mine.some(j => !j.busy);
+  if (!mine.length) { list.innerHTML = `<div class="empty-list">${esc(t("no-files"))}</div>`; return; }
+  list.innerHTML = mine.map(j => `<div class="row"><button type="button" class="item ${j.id === selected ? "on" : ""}" data-id="${j.id}" aria-current="${j.id === selected}">
       <span class="nm" title="${esc(j.file.name)}">${esc(j.file.name)}</span>${chipFor(j)}<span class="mt">${esc(metaFor(j))}</span></button>
       ${j.busy ? "" : `<button type="button" class="x" data-close="${j.id}" aria-label="${esc(t("close"))}" title="${esc(t("close"))}">${X}</button>`}</div>`).join("");
   $$(".item", list).forEach(b => b.addEventListener("click", () => { selected = +b.dataset.id; renderList(); renderDetail(); }));
@@ -675,7 +818,16 @@ function noteList(msgs) {
 function renderDetail() {
   reportUnsaved();
   const box = $("#detail");
-  const job = jobs.find(j => j.id === selected);
+  const job = jobs.find(j => j.id === selected && j.tab === tab);
+  if (!job && tab === "pic") {
+    box.innerHTML = `<div class="welcome">
+      <h2>${esc(t("wp-title"))}</h2><p>${esc(t("wp-sub"))}</p>
+      <div class="outs">
+        <div class="out"><span class="tag">${esc(t("tag-cdr15"))}</span><b>name.cdr</b><p>${esc(t("wp-cdr"))}</p></div>
+        <div class="out"><span class="tag">${esc(t("tag-more"))}</span><b>name.pdf · name.png</b><p>${esc(t("wp-more"))}</p></div>
+      </div></div>`;
+    return;
+  }
   if (!job) {
     box.innerHTML = `<div class="welcome">
       <h2>${esc(t("w-title"))}</h2><p>${esc(t("w-sub"))}</p>
@@ -683,14 +835,14 @@ function renderDetail() {
         <div class="out"><span class="tag">${esc(t("tag-safe"))}</span><b>name-fixed.pdf</b><p>${esc(t("w-safe"))}</p></div>
         <div class="out"><span class="tag">${esc(t("tag-cdr"))}</span><b>name.cdr</b><p>${esc(t("w-cdr"))}</p></div>
       </div>
-      <p class="hint">${esc(t("w-hint"))}</p></div>`;
+      <p class="hint">${esc(t("w-hint"))}</p><p class="hint">${esc(t("w-pic"))}</p></div>`;
     return;
   }
   const d = job.data || {};
   const head = `<div class="d-head"><div><h2>${esc(job.file.name)}</h2><div class="meta">${esc(metaFor(job))}</div></div>
     <div class="d-side">${chipFor(job)}${job.busy ? "" : `<button type="button" class="icon-btn close-job" aria-label="${esc(t("close"))}" title="${esc(t("close"))}">${X}</button>`}</div></div>`;
   if (job.busy) {
-    box.innerHTML = `${head}<div class="bar"><i></i></div><p class="busy-note">${esc(t("fixing-note"))} <span id="elapsed"></span></p>`;
+    box.innerHTML = `${head}<div class="bar"><i></i></div><p class="busy-note">${esc(t(isPicture(job) ? "making-note" : "fixing-note"))} <span id="elapsed"></span></p>`;
     tick(job); return;
   }
   const msgs = d.messages || [];
@@ -706,7 +858,7 @@ function renderDetail() {
     : files.map((f, i) => `<a class="btn ${i === 0 ? "primary" : ""}" href="/files/${d.job}/${encodeURIComponent(f.name)}" download>${DL}${esc(f.label)} <small>${size(f.size)}</small></a>`).join("");
   const single = DESK && files.length > 1
     ? `<div class="files-row">${files.map(f => `<button type="button" class="btn ghost save" data-names="${esc(f.name)}">${DL}${esc(f.label)} <small>${size(f.size)}</small></button>`).join("")}</div>` : "";
-  const again = d.status === "ok" || d.status === "error" ? `<button type="button" class="btn again">${AGAIN}${esc(t("again"))}</button>` : "";
+  const again = d.status === "ok" || d.status === "error" ? `<button type="button" class="btn again">${AGAIN}${esc(t(d.picture ? "again-pic" : "again"))}</button>` : "";
   box.innerHTML = `${head}
     ${pw ? `<form class="pw"><input type="password" placeholder="${esc(t("pw-ph"))}" autocomplete="off" required aria-label="${esc(t("pw-ph"))}"><button class="btn primary" type="submit">${esc(t("open-pw"))}</button></form>` : ""}
     ${dl || again ? `<div class="actions">${dl}${again}</div>` : ""}
@@ -716,6 +868,9 @@ function renderDetail() {
       ${attention.length ? `<section><h3>${esc(t("attention"))}</h3>${noteList(attention)}</section>` : ""}
       ${rest.length ? `<details class="done" ${job.view.doneOpen ? "open" : ""}><summary>${CHEV}<b>${esc(t("done-sum"))}</b><span>· ${rest.length} ${esc(t("steps"))}</span></summary>${noteList(rest)}</details>` : ""}
     </div>
+    ${(d.thresholds || []).length ? `<section class="strip" aria-label="${esc(t("thick"))}"><h3>${esc(t("thick"))}</h3><p>${esc(t("thick-sub"))}</p>
+      <div class="row8">${d.thresholds.map(x => `<button type="button" data-th="${x.threshold}" class="${x.threshold === job.threshold ? "on" : ""}" aria-pressed="${x.threshold === job.threshold}">
+        <img src="/files/${d.job}/${x.image}" alt="" loading="lazy"><span>${x.threshold}%</span></button>`).join("")}</div></section>` : ""}
     ${d.previews && d.previews.length ? `<section class="pv" aria-label="${esc(t("preview"))}"></section>` : ""}`;
   const det = $("details.done", box);
   if (det) det.addEventListener("toggle", () => { job.view.doneOpen = det.open; });
@@ -726,6 +881,10 @@ function renderDetail() {
   $$(".save", box).forEach(b => b.addEventListener("click", () => saveFiles(job, b.dataset.names === "*" ? files.map(f => f.name) : [b.dataset.names])));
   $$(".reveal", box).forEach(b => b.addEventListener("click", () => native("reveal", { path: b.dataset.path })
     .catch(e => { job.saved = { error: String(e && e.message || e) }; renderDetail(); })));
+  $$("[data-th]", box).forEach(b => b.addEventListener("click", () => {
+    const th = +b.dataset.th;
+    if (th !== job.threshold && !job.busy) { job.threshold = th; run(job); }
+  }));
   const againBtn = $(".again", box);
   if (againBtn) againBtn.addEventListener("click", () => run(job));
   const form = $(".pw", box);
@@ -773,20 +932,22 @@ function tick(job) {
 
 function renderPreview(box, job) {
   const d = job.data, v = job.view, p = d.previews[v.page], u = rel => `/files/${d.job}/${rel}`;
-  const outName = t("result");
+  const outName = t(d.picture ? "sharper" : "result");
   const pages = d.previews.length > 1 ? `<div class="pages">${d.previews.map((q, i) =>
-    `<button type="button" class="${i === v.page ? "on" : ""}" data-i="${i}">${esc(t("page"))} ${q.page}</button>`).join("")}</div>` : "";
+    `<button type="button" class="${i === v.page ? "on" : ""}" data-i="${i}">${esc(q.label || `${t("page")} ${q.page}`)}</button>`).join("")}</div>` : "";
   const seg = (name, items, cur) => `<div class="seg" role="group">${items.map(([k, label]) =>
     `<button type="button" data-${name}="${k}" class="${k === cur ? "on" : ""}">${esc(label)}</button>`).join("")}</div>`;
   const bar = `<div class="pv-bar"><span class="label">${esc(t("preview"))}</span>
-    ${seg("mode", [["compare", t("compare")], ["side", t("side")]], v.mode)}</div>`;
-  const stage = v.mode === "compare"
+    ${p.original ? seg("mode", [["compare", t("compare")], ["side", t("side")]], v.mode) : ""}</div>`;
+  const stage = !p.original
+    ? `<div class="one"><img src="${u(p.result)}" alt="${esc(p.label || "")}"></div>`
+    : v.mode === "compare"
     ? `<div class="stage"><div class="cmp" style="--x:50%">
         <img src="${u(p.original)}" alt="${esc(t("original"))} ${p.page}" draggable="false">
         <img class="after" src="${u(p.result)}" alt="${esc(outName)} ${p.page}" draggable="false">
         <span class="handle"></span><span class="tagl">${esc(t("original"))}</span><span class="tagr">${esc(outName)}</span>
         <input type="range" min="0" max="100" value="50" aria-label="${esc(t("compare"))}"></div></div>`
-    : `<div class="sbs">${[["original", t("original")], ["result", t("result")]].map(([k, label]) =>
+    : `<div class="sbs">${[["original", t("original")], ["result", outName]].map(([k, label]) =>
         `<figure><figcaption>${esc(label)}</figcaption><img loading="lazy" src="${u(p[k])}" alt="${esc(label)} ${p.page}"></figure>`).join("")}</div>`;
   box.innerHTML = bar + pages + stage;
   $$("[data-i]", box).forEach(b => b.addEventListener("click", () => { v.page = +b.dataset.i; renderPreview(box, job); }));

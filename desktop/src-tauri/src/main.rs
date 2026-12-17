@@ -318,6 +318,7 @@ fn start_server(app: &AppHandle, token: &str) -> Result<u16, String> {
     let server = payload.join("server").join(exe("prepfix-server"));
     let gs = payload.join("bin").join(exe(if cfg!(windows) { "gswin64c" } else { "gs" }));
     let td = payload.join("bin").join(exe("tracedraw-cli"));
+    let pt = payload.join("bin").join(exe("potrace"));
     if !server.exists() {
         return Err(format!("The prepfix server is missing from the app: {}", server.display()));
     }
@@ -340,6 +341,7 @@ fn start_server(app: &AppHandle, token: &str) -> Result<u16, String> {
         .env("PREPFIX_WORK", session.join("work"))
         .env("PREPFIX_GS", &gs)
         .env("TRACEDRAW_CLI", &td)
+        .env("PREPFIX_POTRACE", &pt)
         .env("PYTHONUNBUFFERED", "1")
         .env("PYTHONIOENCODING", "utf-8")
         .stdin(Stdio::piped())

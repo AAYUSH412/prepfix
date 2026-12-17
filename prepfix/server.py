@@ -198,11 +198,17 @@ class Handler(BaseHTTPRequestHandler):
         cmyk = self.headers.get("X-Cmyk") == "1"
         cdr = self.headers.get("X-Cdr") == "1"
         editable = self.headers.get("X-Editable") == "1"
+        mode = "trace" if self.headers.get("X-Mode") == "trace" else "fix"
+        try:      # how to trace a black-and-white picture (Phase 2); see trace.TraceOpts
+            trace_opts = json.loads(unquote(self.headers.get("X-Trace", "")) or "{}")
+        except ValueError:
+            trace_opts = {}
         cleanup()
         job = uuid.uuid4().hex
         try:
             r = fixer.fix(data, name, WORK / job, password=password, cmyk=cmyk, make_cdr=cdr,
-                          editable=editable)
+                          editable=editable, mode=mode,
+                          trace_opts=trace_opts if isinstance(trace_opts, dict) else {})
         except Exception as e:      # never leave the page hanging
             print("ERROR", repr(e), flush=True)
             return self._json(500, {"status": "error", "messages": [

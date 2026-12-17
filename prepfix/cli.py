@@ -4,7 +4,9 @@
     prepfix *.pdf --cdr -o fixed/       # also a CorelDRAW .cdr, into fixed/
     prepfix card.pdf --editable         # card-editable.pdf instead: text stays editable
     prepfix card.pdf --json             # one JSON object per file, for scripts and agents
-    prepfix --doctor                    # are Ghostscript and TraceDraw installed?
+    prepfix logo.png                    # a black-and-white picture: logo.cdr, logo.pdf, logo.png
+    prepfix scan.pdf --trace            # a PDF that is one scanned picture, traced the same way
+    prepfix --doctor                    # are Ghostscript, TraceDraw and potrace installed?
 
 Exit code: 0 all files fixed, 1 at least one file was not, 2 bad usage or setup.
 """
@@ -26,7 +28,7 @@ ICON = {"ok": "✓", "info": "·", "warn": "!", "error": "✗"}
 
 def fix_file(path: str | Path, out_dir: str | Path | None = None, *, cdr: bool = False,
              cmyk: bool = False, password: str = "", previews: bool = False,
-             editable: bool = False) -> dict:
+             editable: bool = False, mode: str = "fix", trace_opts: dict | None = None) -> dict:
     """Fix one file and put the results in out_dir (default: the input's folder).
     Returns a plain dict (status, messages, files with full paths). Never raises for a bad
     customer file; status tells what happened."""
@@ -44,7 +46,8 @@ def fix_file(path: str | Path, out_dir: str | Path | None = None, *, cdr: bool =
     # Work in a temporary folder so the input copies and scratch files never reach out_dir.
     with tempfile.TemporaryDirectory(prefix="prepfix-") as tmp:
         r = fixer.fix(src.read_bytes(), src.name, Path(tmp), password=password,
-                      cmyk=cmyk, make_cdr=cdr, editable=editable)
+                      cmyk=cmyk, make_cdr=cdr, editable=editable, mode=mode,
+                      trace_opts=trace_opts)
         for f in r.files:
             dst = out / f["name"]
             shutil.move(str(Path(tmp) / f["name"]), dst)
@@ -90,12 +93,16 @@ def doctor() -> dict:
             return (p.stdout or p.stderr).strip().splitlines()[0] if p.returncode == 0 else None
         except (OSError, subprocess.TimeoutExpired, IndexError):
             return None
+    from . import trace
     gs = version([fixer.GS, "--version"])
+    pt = version([trace.POTRACE, "--version"])
+    pt = pt.split(". Copyright")[0] if pt else pt          # "potrace 1.16"
     td = _tracedraw_version()
     return {
         "prepfix": __version__,
         "ghostscript": {"path": fixer.GS, "version": gs, "needed": "always"},
-        "tracedraw_cli": {"path": fixer.TRACEDRAW, "version": td, "needed": "only for --cdr"},
+        "tracedraw_cli": {"path": fixer.TRACEDRAW, "version": td, "needed": "for .cdr files"},
+        "potrace": {"path": trace.POTRACE, "version": pt, "needed": "to trace black-and-white pictures"},
         "fonts_folder": str(fixer.FONTS_DIR),
         "ready": gs is not None,
     }
@@ -121,7 +128,8 @@ def main(argv: list[str] | None = None) -> int:
         description="Make customer PDFs (also AI/EPS) open right in CorelDRAW. For each file "
                     "it writes NAME-fixed.pdf (PDF 1.3, text as curves, transparency flattened), "
                     "or NAME-editable.pdf (PDF 1.4, text kept) with --editable.")
-    ap.add_argument("files", nargs="*", help="PDF, AI or EPS files")
+    ap.add_argument("files", nargs="*",
+                    help="PDF, AI or EPS files; or black-and-white pictures (PNG, JPG, WebP) to trace")
     ap.add_argument("-o", "--out", help="output folder (default: next to each input file)")
     ap.add_argument("--cdr", action="store_true", help="also write a CorelDRAW .cdr (needs tracedraw-cli)")
     ap.add_argument("--cmyk", action="store_true", help="convert colours to CMYK")
@@ -130,6 +138,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--password", default=os.environ.get("PREPFIX_PASSWORD", ""),
                     help="password to open a locked PDF (or set PREPFIX_PASSWORD)")
     ap.add_argument("--previews", action="store_true", help="also save before/after page pictures")
+    ap.add_argument("--trace", action="store_true",
+                    help="trace a PDF that is only one picture, like a picture (CDR, PDF, PNG)")
+    ap.add_argument("--threshold", type=int, default=55,
+                    help="pictures: line thickness, 35-70 (darker than this %% becomes black; default 55)")
+    ap.add_argument("--uneven", action="store_true", help="pictures: uneven light (phone photo)")
+    ap.add_argument("--simpler", action="store_true", help="pictures: simpler shapes, fewer nodes")
     ap.add_argument("--json", action="store_true", help="print JSON (one object per line) instead of text")
     ap.add_argument("--doctor", action="store_true", help="check that Ghostscript and TraceDraw are installed")
     ap.add_argument("--version", action="version", version=f"prepfix {__version__}")
@@ -141,7 +155,8 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(d))
         else:
             print(f"prepfix {d['prepfix']}")
-            for key, label in (("ghostscript", "Ghostscript"), ("tracedraw_cli", "TraceDraw CLI")):
+            for key, label in (("ghostscript", "Ghostscript"), ("tracedraw_cli", "TraceDraw CLI"),
+                               ("potrace", "potrace")):
                 t = d[key]
                 state = t["version"] or "NOT FOUND"
                 print(f"  {'✓' if t['version'] else '✗'} {label} ({t['needed']}): {state}  [{t['path']}]")
@@ -159,7 +174,9 @@ def main(argv: list[str] | None = None) -> int:
     failed = 0
     for f in a.files:
         res = fix_file(f, a.out, cdr=a.cdr, cmyk=a.cmyk, password=a.password,
-                       previews=a.previews, editable=a.editable)
+                       previews=a.previews, editable=a.editable,
+                       mode="trace" if a.trace else "fix",
+                       trace_opts={"threshold": a.threshold, "uneven": a.uneven, "simpler": a.simpler})
         failed += res["status"] != "ok"
         if a.json:
             print(json.dumps(res, ensure_ascii=False), flush=True)

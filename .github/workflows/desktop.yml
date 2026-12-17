@@ -1,5 +1,5 @@
 # Builds the desktop app for Mac (Apple Silicon .dmg) and Windows (x64 setup .exe), and runs the
-# test set with the exact Ghostscript and TraceDraw each app bundles.
+# test set with the exact Ghostscript, TraceDraw and potrace each app bundles.
 #
 # - Run by hand (Actions > "Desktop app" > Run workflow): a test build. The files are attached
 #   to the run (kept 14 days); nothing is released.
@@ -72,7 +72,7 @@ jobs:
             cargo install tauri-cli --version "^2" --locked
           }
           cargo tauri --version
-      - name: Ghostscript and TraceDraw downloads (cached)
+      - name: Ghostscript, TraceDraw and potrace downloads (cached)
         uses: actions/cache@v4
         with:
           path: build-deps/src
@@ -83,6 +83,7 @@ jobs:
         env:
           PREPFIX_GS: ${{ github.workspace }}\desktop\build\payload\bin\gswin64c.exe
           TRACEDRAW_CLI: ${{ github.workspace }}\desktop\build\payload\bin\tracedraw-cli.exe
+          PREPFIX_POTRACE: ${{ github.workspace }}\desktop\build\payload\bin\potrace.exe
         run: .venv\Scripts\python.exe testset\run_tests.py
       - uses: actions/upload-artifact@v4
         with:
@@ -105,7 +106,7 @@ jobs:
         run: |
           command -v cargo-tauri >/dev/null || cargo install tauri-cli --version "^2" --locked
           cargo tauri --version
-      - name: Ghostscript build and TraceDraw download (cached)
+      - name: Ghostscript and potrace builds, TraceDraw download (cached)
         uses: actions/cache@v4
         with:
           path: build-deps
@@ -116,6 +117,7 @@ jobs:
         env:
           PREPFIX_GS: ${{ github.workspace }}/desktop/build/payload/bin/gs
           TRACEDRAW_CLI: ${{ github.workspace }}/desktop/build/payload/bin/tracedraw-cli
+          PREPFIX_POTRACE: ${{ github.workspace }}/desktop/build/payload/bin/potrace
         run: .venv/bin/python testset/run_tests.py
       - uses: actions/upload-artifact@v4
         with:

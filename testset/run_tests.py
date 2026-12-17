@@ -31,13 +31,22 @@ EXPECT = {
     "08": ("ok", "File size reduced", ""),
     "09": ("ok", "match the original", ""),
     "10": ("error", "incomplete", ""),
-    "11": ("not_pdf", "WebP", ""),
+    "11": ("ok", "Traced with potrace", ""),           # a WebP renamed .pdf: a picture, traced
     "12": ("ok", "match the original", ""),
     "13": ("ok", "match the original", ""),
     "14": ("ok", "Transparency found", ""),
     "14e": ("ok", "with text as curves", ""),          # transparency: CDR from the flattened PDF
     "15": ("ok", "20 page", ""),
+    "16": ("ok", "traced as a picture", ""),           # B/W tab: a scan saved as PDF
+    "16p": ("ok", "drop it on the “B/W to CDR” tab", ""),  # the same file on the PDF tab: no hang
+    "17": ("ok", "Traced with potrace (line thickness 55%)", ""),
+    "18": ("ok", "Traced with potrace", ""),
+    "19": ("ok", "uneven-light threshold", ""),
+    "20": ("ok", "This picture has colours", ""),
 }
+
+# Phase 2 (black-and-white pictures, the "B/W to CDR" tab): the trace options for each file.
+PICTURES = {"11": {}, "16": {}, "17": {}, "18": {}, "19": {"uneven": True}, "20": {}}
 
 
 def renamed_font(src: Path, name: str) -> bytes:
@@ -77,6 +86,48 @@ def filled_shapes(path: Path) -> int:
                if re.search(r'fill="(?!none)[^"]+"', a))
 
 
+def check_trace(key: str, wd: Path, r, stem: str) -> str:
+    """'' when a traced picture's files are right, else what is wrong."""
+    import subprocess
+    import pikepdf
+    from PIL import Image
+    names = {f["name"] for f in r.files}
+    want = [f"{stem}.pdf", f"{stem}.png"] + ([f"{stem}.cdr"] if Path(fixer.TRACEDRAW).exists() else [])
+    missing = [n for n in want if n not in names]
+    if missing or len(names) != len(want):
+        return f"files {sorted(names)}, expected {want}"
+    text = " ".join(m["text"] for m in r.messages)
+    if "Checked: the curves match" not in text:
+        return "the curves don't match the picture"
+    png = Image.open(wd / f"{stem}.png")
+    if png.mode != "RGBA" or max(png.size) != 2000 or png.getpixel((0, 0))[3] != 0:
+        return f"PNG is {png.mode} {png.size}, corner alpha {png.getpixel((0, 0))[-1]}"
+    # Where the PNG is solid, it must be black: the brightest colour under a solid mask.
+    from PIL import ImageChops
+    solid = png.getchannel("A").point(lambda v: 255 if v > 200 else 0)
+    brightest = ImageChops.multiply(png.convert("L"), solid).getextrema()[1]
+    if solid.getbbox() is None or brightest > 40:
+        return "PNG is not pure black on transparent"
+    with pikepdf.open(wd / f"{stem}.pdf") as p:
+        page = p.pages[0]
+        if any(x.get("/Subtype") == "/Image" for x in (page.Resources.get("/XObject") or {}).values()):
+            return "PDF has a picture inside, not only curves"
+        ops = {str(op) for _, op in pikepdf.parse_content_stream(page)}
+        if "c" not in ops and "l" not in ops:
+            return "PDF has no curves"
+    cdr = wd / f"{stem}.cdr"
+    if cdr.exists():
+        info = subprocess.run([fixer.TRACEDRAW, "info", str(cdr)], capture_output=True, text=True).stdout
+        if "CDR version 15" not in info:
+            return "CDR is not version 15"
+        a, b = filled_shapes(wd / f"{stem}.pdf"), filled_shapes(cdr)
+        if a != b or a == 0:
+            return f"filled shapes PDF={a} CDR={b}"
+    if key == "16" and r.seconds > 60:
+        return f"took {r.seconds} s"
+    return ""
+
+
 def main():
     want = sys.argv[1:]
     if OUT.exists() and not want:
@@ -86,7 +137,7 @@ def main():
         prefix = key[:2]
         if want and prefix not in want and key not in want:
             continue
-        src = next(PDFS.glob(f"{prefix}-*.pdf"), None)
+        src = next(iter(sorted(PDFS.glob(f"{prefix}-*"))), None)
         if src is None:
             print(f"SKIP {key} (no test file; see testset/make_testset.py)\n")
             continue
@@ -102,8 +153,25 @@ def main():
         if key == "04c":
             data = renamed_font(src, "/SHREE_GUJ_OTF_0768")
         editable = key.endswith("e") or key == "04c"
+        if key in PICTURES:
+            r = fixer.fix(data, src.name, wd, mode="trace", trace_opts=PICTURES[key])
+            msgs = " | ".join(f"[{m['level']}] {m['text']}" for m in r.messages)
+            good = r.status == status and text in msgs
+            if good:
+                why = check_trace(key, wd, r, fixer.safe_stem(src.name))
+                good = not why
+                msgs += f" | [test] {why or 'CDR v15, PDF curves, PNG transparent black, shapes equal'}"
+            fails += not good
+            print(f"{'PASS' if good else 'FAIL'} {key} {r.status:15} {r.seconds:5.1f}s "
+                  f"files={[f['name'] for f in r.files]}")
+            print(f"     {msgs}\n")
+            continue
         r = fixer.fix(data, src.name, wd, password=pw, editable=editable,
-                      make_cdr=key in ("01", "01e", "14e"))
+                      make_cdr=key in ("01", "01e", "14e", "16p"))
+        if key == "16p" and r.seconds > 60:
+            print(f"FAIL {key}: took {r.seconds} s (the /Interpolate hang)")
+            fails += 1
+            continue
         # One PDF is handed over (plus the .cdr when asked).
         pdfs = [f["name"] for f in r.files if f["name"].endswith(".pdf")]
         if r.status == "ok" and pdfs != [f"{src.stem}-{'editable' if editable else 'fixed'}.pdf"]:

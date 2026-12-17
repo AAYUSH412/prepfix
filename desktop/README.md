@@ -1,7 +1,7 @@
 # prepfix desktop app
 
 The same fixer as the web page, in its own window. Nothing to install besides the app:
-Ghostscript, TraceDraw (`.cdr`) and Python are packed inside it.
+Ghostscript, TraceDraw (`.cdr`), potrace and Python are packed inside it.
 
 Status: **macOS on Apple Silicon** (M1 and newer) and **64-bit Windows 10/11** (Intel/AMD; not
 ARM, not Windows 7). Download: [latest release](https://github.com/AAYUSH412/prepfix/releases/latest).
@@ -30,6 +30,17 @@ Remove it from **Settings → Apps** like any other program.
 
 ## Using it
 
+Two tabs at the top, one per job:
+- **PDF for CorelDRAW:** customer PDFs, fixed so CorelDRAW opens them right (below).
+- **B/W to CDR:** a black-and-white picture (PNG, JPG, WebP, or a PDF that is one scanned picture)
+  becomes pure black curves: `name.cdr` (version 15, CorelDRAW X5 and newer), `name.pdf` and a
+  transparent `name.png`. Pick the **line thickness** from the 8 small previews; **Uneven light** is
+  for a phone photo with shadows, **Simpler shapes** for fewer nodes.
+
+A picture dropped on the PDF tab moves to "B/W to CDR" by itself (with a note); a PDF dropped on
+"B/W to CDR" that is a layout, not one picture, moves to the PDF tab.
+
+On the PDF tab:
 - **Drop files** on the window, or click the drop zone.
 - You get **one PDF** (`name-fixed.pdf`: text as curves, transparency flattened) and **one `.cdr`**.
 - **Also make a .cdr file** is on by default. **Convert colours to CMYK** and **Keep text editable**
@@ -72,11 +83,11 @@ prepfix.app
 ├── Contents/MacOS/prepfix-desktop        Tauri 2 window (Rust, src-tauri/)
 └── Contents/Resources/payload/
     ├── server/prepfix-server             prepfix's web server, frozen with PyInstaller (one folder)
-    └── bin/gs, bin/tracedraw-cli         Ghostscript and TraceDraw
+    └── bin/gs, bin/tracedraw-cli, bin/potrace   Ghostscript, TraceDraw and potrace
 ```
 
 On Windows the same layout sits in the install folder, with `prepfix-server.exe`,
-`gswin64c.exe` + `gsdll64.dll` and `tracedraw-cli.exe`.
+`gswin64c.exe` + `gsdll64.dll`, `tracedraw-cli.exe` and `potrace.exe`.
 
 On start the window shows a local "Starting…" page and runs `prepfix-server` with
 `PORT=0` (it takes 48765–48767 if free, else any port) and a random token. When the server prints
@@ -96,6 +107,8 @@ its address, the window opens `http://127.0.0.1:<port>/?t=<token>&v=<app version
   (not installed) during the build.
 - **TraceDraw** 0.60.2: `tracedraw-cli` from TraceDraw's official release for each system. It
   uses only the system's own libraries.
+- **potrace** 1.16 (GPL-2.0-or-later). Mac: built from potrace's source release (there is no official
+  Apple Silicon build), using only the system's libraries. Windows: potrace's official 64-bit build.
 - Every download in the build scripts is checked against a pinned checksum.
 - **Fonts** are found by reading the font files' names (`prepfix/fonts.py`), not with fontconfig,
   so it works the same on any Mac or PC.
@@ -111,12 +124,13 @@ of the official one, set `TRACEDRAW_CLI` (and `TRACEDRAW_VERSION`).
 ```
 
 The script:
-1. builds Ghostscript once into `build-deps/` (about 3 minutes) and downloads `tracedraw-cli`;
+1. builds Ghostscript (about 3 minutes) and potrace (seconds) once into `build-deps/`, and
+   downloads `tracedraw-cli`;
 2. freezes the server with PyInstaller;
-3. puts the server, `gs` and `tracedraw-cli` into `desktop/build/payload/`;
+3. puts the server, `gs`, `tracedraw-cli` and `potrace` into `desktop/build/payload/`;
 4. runs `desktop/smoke_test.py`, which starts the frozen server the way the app does, with a bare PATH.
-   It checks Ghostscript and TraceDraw, fixes `testset/pdfs/01` with a `.cdr`, and checks that the
-   server stops when its stdin closes;
+   It checks Ghostscript, TraceDraw and potrace, fixes `testset/pdfs/01` with a `.cdr`, traces
+   `testset/pdfs/17` (a black-and-white picture), and checks that the server stops when its stdin closes;
 5. runs `cargo tauri build`.
 
 The result is in `desktop/src-tauri/target/release/bundle/` (`macos/prepfix.app`, `dmg/*.dmg`).
@@ -126,7 +140,7 @@ The app is ad-hoc signed (`signingIdentity: "-"`), not notarized.
 
 **Actions → Desktop app → Run workflow** builds the Mac `.dmg` and the Windows setup `.exe` on
 GitHub's machines. It runs only when started by hand. Each job also runs `testset/run_tests.py`
-with the exact Ghostscript and TraceDraw its app bundles (03 and 04c are skipped there: the real
+with the exact Ghostscript, TraceDraw and potrace its app bundles (03 and 04c are skipped there: the real
 card isn't in the repo and the paid Gujarati font isn't installed). The results are on the run's
 page under **Artifacts** (`prepfix-macos-arm64`, `prepfix-windows-x64`, kept 14 days). A run
 started by hand never makes a release.
@@ -146,7 +160,7 @@ started by hand never makes a release.
 
 The Windows job runs `desktop/build-win.ps1`, which you can also run on a Windows PC with uv, Rust,
 the Tauri CLI and 7-Zip (`pwsh desktop\build-win.ps1`). The steps are the same as on the Mac.
-Ghostscript and TraceDraw are downloaded and checked, test file 01 is made with
+Ghostscript, TraceDraw and potrace are downloaded and checked, test file 01 is made with
 `testset/make_testset.py`, and the smoke test runs before `cargo tauri build --bundles nsis`.
 
 To check the native actions without clicking: `PREPFIX_DIAG=1 prepfix.app/Contents/MacOS/prepfix-desktop`.
@@ -159,7 +173,8 @@ as Dock > Quit: the app must stay open and ask.
 
 ## Licenses
 
-The app bundles Ghostscript (AGPL-3.0), so the app is AGPL-3.0 like the rest of prepfix. Whoever
-hands out the app must also offer the source: this repository and Ghostscript's
-(<https://github.com/ArtifexSoftware/ghostpdl-downloads/releases>). `LICENSE` and `THIRD_PARTY.md`
+The app bundles Ghostscript (AGPL-3.0) and potrace (GPL-2.0-or-later), so the app is AGPL-3.0 like
+the rest of prepfix. Whoever hands out the app must also offer the source: this repository,
+Ghostscript's (<https://github.com/ArtifexSoftware/ghostpdl-downloads/releases>) and potrace's
+(<https://potrace.sourceforge.net/#downloading>). `LICENSE` and `THIRD_PARTY.md`
 are inside the app (`Contents/Resources/`).

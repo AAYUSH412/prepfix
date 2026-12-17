@@ -94,6 +94,8 @@ class Result:
     files: list = field(default_factory=list)      # [{"label", "name", "size"}]
     previews: list = field(default_factory=list)   # [{"page", "original", "safe", "editable"}]
     seconds: float = 0.0
+    picture: bool = False         # traced as a black-and-white picture (Phase 2), not fixed as a PDF
+    thresholds: list = field(default_factory=list)   # [{"threshold", "image"}]: the line-thickness choices
 
     def say(self, level: str, text: str, links: list | None = None):
         m = {"level": level, "text": text}
@@ -173,12 +175,8 @@ def identify(data: bytes) -> str:
 
 
 NOT_PDF_ADVICE = {
-    "webp": "This is a WebP picture renamed to .pdf, not a real PDF. A PNG copy is below. "
-            "Making it editable is Phase 2 (picture to vector).",
-    "png": "This is a PNG picture, not a PDF. Picture to vector is Phase 2.",
-    "jpeg": "This is a JPG photo, not a PDF. Picture to vector is Phase 2.",
-    "heic": "This is an iPhone HEIC photo, not a PDF. A PNG copy is below.",
-    "avif": "This is an AVIF picture, not a PDF. A PNG copy is below.",
+    "heic": "This is an iPhone HEIC photo. prepfix can't read HEIC: export it as JPG on the "
+            "iPhone or Mac, then drop the JPG.",
     "zip": "This is a Word/Excel/zip file, not a PDF. Ask the customer to send it as a PDF.",
     "doc": "This is an old Word (.doc) file, not a PDF. Ask the customer to send it as a PDF.",
     "cdr": "This is already a CorelDRAW file. Open it directly in CorelDRAW.",
@@ -311,7 +309,7 @@ def scale_oversized(pdf: pikepdf.Pdf) -> list[tuple[int, float]]:
 # ---------------------------------------------------------------- 5. rewrite
 
 def gs_rewrite(src: Path, dst: Path, *, safe: bool, dpi: int, cmyk: bool,
-               never_embed: list[str] = ()) -> str:
+               never_embed: list[str] = (), no_interpolate: bool = False) -> str:
     cmd = [GS, "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=pdfwrite",
            "-dAutoRotatePages=/None", f"-sFONTPATH={FONTS_DIR}",
            "-dDownsampleColorImages=true", "-dColorImageResolution=300",
@@ -326,6 +324,10 @@ def gs_rewrite(src: Path, dst: Path, *, safe: bool, dpi: int, cmyk: bool,
         cmd += ["-dCompatibilityLevel=1.4"]
     if cmyk:
         cmd += ["-sColorConversionStrategy=CMYK"]
+    if no_interpolate:
+        # A photo marked /Interpolate (macOS Preview, WhatsApp) would otherwise be written as
+        # ~855,000 one-pixel boxes and hang the .cdr step (measured 2026-12-12).
+        cmd += ["-dNOINTERPOLATE"]
     cmd += [f"-sOutputFile={dst}"]
     if never_embed:
         # A font missing from the PDF and from this computer would otherwise be replaced by a
@@ -596,13 +598,17 @@ def safe_stem(filename: str) -> str:
 
 
 def fix(data: bytes, filename: str, workdir: Path, *, password: str = "",
-        cmyk: bool = False, make_cdr: bool = False, editable: bool = False) -> Result:
+        cmyk: bool = False, make_cdr: bool = False, editable: bool = False,
+        mode: str = "fix", trace_opts: dict | None = None) -> Result:
+    """mode "fix": a PDF is fixed for CorelDRAW (Phase 1). mode "trace": a PDF that is only one
+    picture is traced like a picture (Phase 2); any other PDF is still fixed. A picture file
+    (PNG, JPG, WebP) is always traced. trace_opts: see trace.TraceOpts."""
     t0 = time.time()
     r = Result()
     workdir.mkdir(parents=True, exist_ok=True)
     stem = safe_stem(filename)
     try:
-        _fix(data, stem, workdir, r, password, cmyk, make_cdr, editable)
+        _fix(data, stem, workdir, r, password, cmyk, make_cdr, editable, mode, trace_opts)
     except FixError as e:
         r.status = e.status
         r.say("error", e.text)
@@ -618,7 +624,9 @@ def _add_file(r: Result, label: str, path: Path):
     r.files.append({"label": label, "name": path.name, "size": path.stat().st_size})
 
 
-def _fix(data, stem, wd: Path, r: Result, password, cmyk, make_cdr, editable):
+def _fix(data, stem, wd: Path, r: Result, password, cmyk, make_cdr, editable, mode="fix",
+         trace_opts=None):
+    from . import trace
     # 1. identify
     if len(data) > MAX_BYTES:
         raise FixError("error", f"File is {len(data) // 1048576} MB; the limit is 50 MB.")
@@ -635,9 +643,17 @@ def _fix(data, stem, wd: Path, r: Result, password, cmyk, make_cdr, editable):
             raise FixError("error", f"Could not read this {r.kind.upper()} file.")
         r.say("info", f"This is an {r.kind.upper()} file; it was converted to PDF first.")
         data = conv.read_bytes()
+    elif r.kind in ("png", "jpeg", "webp", "avif"):
+        # Phase 2: a black-and-white picture (also one renamed to .pdf) becomes CDR, PDF and PNG.
+        try:
+            img = trace.load(data)
+        except FixError:
+            raise
+        except Exception:
+            raise FixError("error", f"This {r.kind.upper()} picture is damaged and can't be read.")
+        trace.process(img, stem, wd, r, trace.TraceOpts.from_dict(trace_opts))
+        return
     elif r.kind != "pdf":
-        if r.kind in ("webp", "heic", "avif", "png", "jpeg"):
-            _image_copy(data, stem, wd, r)
         raise FixError("not_pdf", NOT_PDF_ADVICE.get(r.kind, NOT_PDF_ADVICE["unknown"]))
 
     # 3. gate: truncated download (pikepdf and Ghostscript both accept these silently)
@@ -667,6 +683,16 @@ def _fix(data, stem, wd: Path, r: Result, password, cmyk, make_cdr, editable):
         if r.pages > MAX_PAGES:
             raise FixError("error", f"This PDF has {r.pages} pages; the limit is {MAX_PAGES}. "
                            "Split it first.")
+
+        # A page that is only one picture (a scan, or a JPEG saved as PDF).
+        pic = trace.picture_in_pdf(pdf)
+        if pic is not None and mode == "trace":
+            r.say("info", "This PDF is just one picture, so it was traced as a picture.")
+            trace.process(pic, stem, wd, r, trace.TraceOpts.from_dict(trace_opts))
+            return
+        if pic is not None:
+            r.say("info", "This PDF is just one picture. To turn a black-and-white picture into "
+                  "CorelDRAW curves, drop it on the “B/W to CDR” tab.")
 
         # 2. diagnose
         producer = str(pdf.docinfo.get("/Producer", "") or pdf.docinfo.get("/Creator", ""))[:60]
@@ -737,10 +763,11 @@ def _fix(data, stem, wd: Path, r: Result, password, cmyk, make_cdr, editable):
     edit = wd / f"{stem}-editable.pdf"
     made = {}
     if not editable or (make_cdr and not cdr_from_editable):
-        gs_rewrite(clean, safe, safe=True, dpi=dpi, cmyk=cmyk)
+        gs_rewrite(clean, safe, safe=True, dpi=dpi, cmyk=cmyk, no_interpolate=pic is not None)
         made["safe"] = safe
     if editable:
-        gs_rewrite(clean, edit, safe=False, dpi=dpi, cmyk=cmyk, never_embed=still_missing)
+        gs_rewrite(clean, edit, safe=False, dpi=dpi, cmyk=cmyk, never_embed=still_missing,
+                   no_interpolate=pic is not None)
         made["editable"] = edit
     closed = sum(close_filled_paths(p) for p in made.values())
     if closed:
@@ -849,15 +876,3 @@ def _make_cdr(safe: Path, cdr: Path, r: Result, text_kept: bool = False):
     r.say("info", f"CDR saved as version {CDR_VERSION} (CorelDRAW 2022/2023)"
           + (", with its text kept editable." if text_kept else ", with text as curves."))
 
-
-def _image_copy(data: bytes, stem: str, wd: Path, r: Result):
-    """Give a PNG copy of a picture that arrived with a wrong name."""
-    import io
-    try:
-        img = Image.open(io.BytesIO(data))
-        img.load()
-    except Exception:
-        return
-    out = wd / f"{stem}.png"
-    img.save(out)
-    _add_file(r, "PNG copy", out)

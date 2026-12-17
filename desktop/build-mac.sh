@@ -12,6 +12,8 @@ GS_VERSION="10.08.1"
 GS_TAG="gs10081"
 TD_VERSION="0.60.2"
 TD_MAC_SHA256="b0b79104512b1b38d3dbd105321e8952f331b610c1dbeacd765bb051da6c03d0"   # tracedraw-0.60.2-macos-arm64.dmg
+PT_VERSION="1.16"                # potrace (GPL-2.0-or-later), traces black-and-white pictures
+PT_SHA256="be8248a17dedd6ccbaab2fcc45835bb0502d062e40fbded3bc56028ce5eb7acc"   # potrace-1.16.tar.gz
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DESK="$ROOT/desktop"
 DEPS="$ROOT/build-deps"
@@ -76,7 +78,28 @@ if otool -L "$TD" | tail -n +2 | grep -v -E '^\s*/usr/lib/|^\s*/System/' ; then
   echo "tracedraw-cli links to libraries outside macOS (above). Stop."; exit 1
 fi
 
-# ---------------------------------------------------------------- 3. the server (PyInstaller)
+# ---------------------------------------------------------------- 3. potrace
+# Built from the official source: potrace publishes no Apple Silicon build (only Intel).
+PT_PREFIX="$DEPS/potrace-$PT_VERSION-macos-arm64"
+if [ ! -x "$PT_PREFIX/bin/potrace" ]; then
+  echo "== Building potrace $PT_VERSION"
+  mkdir -p "$DEPS/src"
+  cd "$DEPS/src"
+  [ -f "potrace-$PT_VERSION.tar.gz" ] || curl -fL -o "potrace-$PT_VERSION.tar.gz" \
+    "https://potrace.sourceforge.net/download/$PT_VERSION/potrace-$PT_VERSION.tar.gz"
+  echo "$PT_SHA256  potrace-$PT_VERSION.tar.gz" | shasum -a 256 -c -
+  rm -rf "potrace-$PT_VERSION" && tar xzf "potrace-$PT_VERSION.tar.gz"
+  cd "potrace-$PT_VERSION"
+  env -i HOME="$HOME" PATH="$CLEAN_PATH" MACOSX_DEPLOYMENT_TARGET=12.0 PKG_CONFIG=false \
+    ./configure --prefix="$PT_PREFIX" --disable-shared --with-included-getopt > "$DEPS/potrace-configure.log"
+  env -i HOME="$HOME" PATH="$CLEAN_PATH" MACOSX_DEPLOYMENT_TARGET=12.0 make -j"$(sysctl -n hw.ncpu)" > "$DEPS/potrace-make.log" 2>&1
+  env -i HOME="$HOME" PATH="$CLEAN_PATH" make install > "$DEPS/potrace-install.log" 2>&1
+fi
+if otool -L "$PT_PREFIX/bin/potrace" | tail -n +2 | grep -v -E '^\s*/usr/lib/|^\s*/System/' ; then
+  echo "potrace links to libraries outside macOS (above). Stop."; exit 1
+fi
+
+# ---------------------------------------------------------------- 4. the server (PyInstaller)
 echo "== Freezing the prepfix server"
 cd "$ROOT"
 [ -x .venv/bin/python ] || uv venv --python 3.13 .venv
@@ -89,24 +112,25 @@ rm -rf "$BUILD/pyi" "$BUILD/pyi-work"
   --exclude-module tkinter --exclude-module mcp \
   "$DESK/server_entry.py"
 
-# ---------------------------------------------------------------- 4. payload
+# ---------------------------------------------------------------- 5. payload
 rm -rf "$PAYLOAD"
 mkdir -p "$PAYLOAD/bin"
 cp -R "$BUILD/pyi/prepfix-server" "$PAYLOAD/server"
 cp "$GS_PREFIX/bin/gs" "$PAYLOAD/bin/gs"
 cp "$TD" "$PAYLOAD/bin/tracedraw-cli"
+cp "$PT_PREFIX/bin/potrace" "$PAYLOAD/bin/potrace"
 [ -n "$TD_VERSION" ] && echo "$TD_VERSION" > "$PAYLOAD/bin/tracedraw-cli.version"
-chmod +x "$PAYLOAD/bin/gs" "$PAYLOAD/bin/tracedraw-cli" "$PAYLOAD/server/prepfix-server"
+chmod +x "$PAYLOAD/bin/gs" "$PAYLOAD/bin/tracedraw-cli" "$PAYLOAD/bin/potrace" "$PAYLOAD/server/prepfix-server"
 
 # Smoke test: the frozen server, with the bundled gs, fixes a file before we package it.
-if [ ! -f "$ROOT/testset/pdfs/01-control-normal.pdf" ]; then
+if [ ! -f "$ROOT/testset/pdfs/01-control-normal.pdf" ] || [ ! -f "$ROOT/testset/pdfs/17-bw-line-art.png" ]; then
   echo "== Making the test files"
   uv run --no-project --with pymupdf --with pillow python "$ROOT/testset/make_testset.py" "$ROOT/testset/pdfs" > /dev/null
 fi
 echo "== Smoke test"
 "$ROOT/.venv/bin/python" "$DESK/smoke_test.py" "$PAYLOAD"
 
-# ---------------------------------------------------------------- 5. the app
+# ---------------------------------------------------------------- 6. the app
 echo "== Building the app"
 cd "$DESK/src-tauri"
 cargo tauri build --bundles app,dmg

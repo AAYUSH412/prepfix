@@ -1,6 +1,6 @@
 [package]
 name = "prepfix-desktop"
-version = "0.1.1"
+version = "0.2.0"
 description = "prepfix desktop app: fix customer PDFs so CorelDRAW opens them right"
 license = "AGPL-3.0-or-later"
 edition = "2021"

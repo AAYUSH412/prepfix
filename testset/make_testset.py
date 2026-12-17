@@ -205,6 +205,69 @@ for i in range(20):
 d.save(p("15-twenty-pages-mixed.pdf"), garbage=3, deflate=True, use_objstms=1)
 note("15-twenty-pages-mixed.pdf", "20 pages, opacity on half, object streams (Canva-like packing)", "all 20 pages fixed; speed")
 
+
+# ---- Phase 2: black-and-white pictures, traced to CDR + PDF + PNG (all drawn here, no real files)
+def line_art(w, h, ink=(20, 20, 20), paper=(255, 255, 255)):
+    """Clipart-like line art: a frame, circles, a lotus of petals, dots and a word."""
+    s = 4                                                     # drawn big, then shrunk: soft grey edges
+    im = Image.new("RGB", (w * s, h * s), paper); dr = ImageDraw.Draw(im)
+    W, H = w * s, h * s
+    dr.rounded_rectangle([20 * s, 20 * s, W - 20 * s, H - 20 * s], radius=30 * s, outline=ink, width=6 * s)
+    cx, cy = W // 2, int(H * .45)
+    for r in (120, 90, 60):
+        dr.ellipse([cx - r * s, cy - r * s, cx + r * s, cy + r * s], outline=ink, width=5 * s)
+    import math
+    for i in range(10):                                       # lotus petals
+        a = math.pi * (i / 9)
+        x, y = cx + math.cos(a) * 170 * s, int(H * .78) - math.sin(a) * 60 * s
+        dr.ellipse([x - 26 * s, y - 14 * s, x + 26 * s, y + 14 * s], outline=ink, width=4 * s)
+    for i in range(16):                                       # a ring of dots
+        a = 2 * math.pi * i / 16
+        x, y = cx + math.cos(a) * 150 * s, cy + math.sin(a) * 150 * s
+        dr.ellipse([x - 7 * s, y - 7 * s, x + 7 * s, y + 7 * s], fill=ink)
+    dr.line([(60 * s, H - 60 * s), (W - 60 * s, H - 60 * s)], fill=ink, width=5 * s)
+    return im.resize((w, h), Image.LANCZOS)
+
+
+# 16 a scan saved as PDF (macOS Preview / WhatsApp style): one JPEG with /Interpolate true and an
+# ICC profile. Ghostscript turned such a file into ~855,000 tiny boxes and the app hung (2026-12-12).
+from PIL import ImageCms  # noqa: E402
+buf = io.BytesIO(); line_art(900, 600).save(buf, "JPEG", quality=85)
+d = fitz.open(); pg = d.new_page(width=900 * .48, height=600 * .48)
+xref = pg.insert_image(pg.rect, stream=buf.getvalue())
+icc = d.get_new_xref()
+d.update_object(icc, "<< /N 3 >>")
+d.update_stream(icc, ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes())
+d.xref_set_key(xref, "ColorSpace", f"[/ICCBased {icc} 0 R]")
+d.xref_set_key(xref, "Interpolate", "true")
+d.save(p("16-scan-only-pdf.pdf"))
+note("16-scan-only-pdf.pdf", "A line-art JPEG saved as PDF (/Interpolate, ICC), like macOS Preview makes",
+     "B/W tab: traced like a picture, fast; PDF tab: fixed, no hang")
+
+# 17 clipart line art, small and soft (a low-quality download)
+line_art(600, 420).save(p("17-bw-line-art.png"))
+note("17-bw-line-art.png", "Black-and-white line art, 600x420 PNG with grey edges", "traced: CDR v15, PDF, PNG")
+
+# 18 a cut-out logo: black shapes on a transparent background
+im = Image.new("RGBA", (400, 400), (0, 0, 0, 0)); dr = ImageDraw.Draw(im)
+dr.ellipse([40, 40, 360, 360], fill=(0, 0, 0, 255)); dr.ellipse([120, 120, 280, 280], fill=(0, 0, 0, 0))
+dr.rectangle([185, 20, 215, 380], fill=(0, 0, 0, 255))
+im.save(p("18-transparent-logo.png"))
+note("18-transparent-logo.png", "Cut-out logo: black shapes, transparent background", "traced; transparent parts are paper")
+
+# 19 a phone photo of a drawing: grey paper, a shadow across one side, a little noise
+im = line_art(700, 490, ink=(60, 55, 50), paper=(215, 210, 200)).convert("L")
+shade = Image.linear_gradient("L").rotate(90).resize(im.size).point(lambda v: 60 + v * 0.75)   # dark left
+im = Image.composite(im, Image.new("L", im.size, 0), shade.point(lambda v: v))
+random.seed(19); im.putdata([max(0, min(255, v + random.randint(-12, 12))) for v in im.getdata()])
+im.convert("RGB").save(p("19-phone-photo-uneven.jpg"), quality=80)
+note("19-phone-photo-uneven.jpg", "Phone photo of a drawing: grey paper, a shadow, noise", "traced with Uneven light")
+
+# 20 a colour picture: traced as black only, with a warning
+im = line_art(600, 420, ink=(200, 30, 40)); ImageDraw.Draw(im).rectangle([40, 300, 560, 380], fill=(30, 120, 220))
+im.save(p("20-colour-art.png"))
+note("20-colour-art.png", "Colour art (red lines, blue panel)", "traced black only, with a colour warning")
+
 with open(os.path.join(OUT, "MANIFEST.tsv"), "w") as f:
     f.write("file\tsimulates\texpected\n")
     for row in manifest:
